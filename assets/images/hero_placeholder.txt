@@ -1,0 +1,1 @@
+Placeholder for hero image - will use Container with gradient for now

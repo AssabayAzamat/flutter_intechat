@@ -1,0 +1,29 @@
+{
+    "firestore": {
+        "rules": "firestore.rules",
+        "indexes": "firestore.indexes.json"
+    },
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "intechat-47c5e",
+                    "appId": "1:658896971083:android:4418af1ea51c3fe3ce74ce",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "intechat-47c5e",
+                    "configurations": {
+                        "android": "1:658896971083:android:4418af1ea51c3fe3ce74ce",
+                        "ios": "1:658896971083:ios:b49442fb7435973cce74ce",
+                        "macos": "1:658896971083:ios:b49442fb7435973cce74ce",
+                        "web": "1:658896971083:web:81e488571eede80bce74ce",
+                        "windows": "1:658896971083:web:7b65db9790d2e285ce74ce"
+                    }
+                }
+            }
+        }
+    }
+}

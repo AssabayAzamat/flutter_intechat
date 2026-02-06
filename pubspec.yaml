@@ -1,5 +1,5 @@
-name: flutter_intechat
-description: "A new Flutter project."
+name: it_hub
+description: "IT Hub - AI-Powered Tech Learning & Networking Platform"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -37,6 +37,23 @@ dependencies:
   google_fonts: ^8.0.0
   flutter_animate: ^4.5.2
   provider: ^6.1.5+1
+  firebase_core: ^4.4.0
+  firebase_auth: ^6.1.4
+  cloud_firestore: ^6.1.2
+  firebase_storage: ^13.0.6
+  shared_preferences: ^2.5.4
+  intl: ^0.20.2
+  flutter_dotenv: ^6.0.0
+  image_picker: ^1.0.7
+  cached_network_image: ^3.4.1
+  http: ^1.2.2
+  google_sign_in: ^6.2.2
+  url_launcher: ^6.3.2
+  shimmer: ^3.0.0
+  flutter_local_notifications: ^17.0.0
+  uuid: ^4.5.1
+  file_picker: ^10.3.10
+
 
 dev_dependencies:
   flutter_test:
@@ -61,8 +78,9 @@ flutter:
   uses-material-design: true
 
   # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
+  assets:
+    - .env
+    - assets/images/
   #   - images/a_dot_ham.jpeg
 
   # An image asset can refer to one or more resolution-specific "variants", see

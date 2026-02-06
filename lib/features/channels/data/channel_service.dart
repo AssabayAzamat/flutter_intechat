@@ -1,0 +1,202 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import '../models/channel_model.dart';
+
+class ChannelService {
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final String _channelsCollection = 'channels';
+
+  // Seed default channels (call once on app first launch or manually)
+  Future<void> seedDefaultChannels() async {
+    final defaultChannels = [
+      // Development Category
+      {
+        'name': 'python-dev',
+        'displayName': '#python-dev',
+        'description': 'AI, scripting, and backend talk.',
+        'category': 'Development',
+        'iconEmoji': '🐍',
+        'colorValue': const Color(0xFF9C27B0).value, // Purple
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      {
+        'name': 'web-tech',
+        'displayName': '#web-tech',
+        'description': 'JS, TS, and CSS/HTML frameworks.',
+        'category': 'Development',
+        'iconEmoji': '🌐',
+        'colorValue': const Color(0xFF2196F3).value, // Blue
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      {
+        'name': 'mobile-dev',
+        'displayName': '#mobile-dev',
+        'description': 'iOS (Swift) and Android (Kotlin) talk.',
+        'category': 'Development',
+        'iconEmoji': '📱',
+        'colorValue': const Color(0xFFFF9800).value, // Orange
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      // Infrastructure Category
+      {
+        'name': 'devops-cloud',
+        'displayName': '#devops-cloud',
+        'description': 'Docker, K8s, and AWS/Azure.',
+        'category': 'Infrastructure',
+        'iconEmoji': '☁️',
+        'colorValue': const Color(0xFF00BCD4).value, // Cyan
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      // Community Category
+      {
+        'name': 'code-review',
+        'displayName': '#code-review',
+        'description': 'Users helping users debug.',
+        'category': 'Community',
+        'iconEmoji': '🔍',
+        'colorValue': const Color(0xFF4CAF50).value, // Green
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+      {
+        'name': 'tech-news',
+        'displayName': '#tech-news',
+        'description': 'Latest updates in the industry.',
+        'category': 'Community',
+        'iconEmoji': '📰',
+        'colorValue': const Color(0xFFF44336).value, // Red
+        'memberIds': [],
+        'createdAt': FieldValue.serverTimestamp(),
+      },
+    ];
+
+    // Check if channels already exist
+    final snapshot = await _firestore.collection(_channelsCollection).get();
+    if (snapshot.docs.isNotEmpty) {
+      print('Channels already seeded');
+      return;
+    }
+
+    // Seed channels
+    for (final channelData in defaultChannels) {
+      await _firestore.collection(_channelsCollection).add(channelData);
+    }
+
+    print('Successfully seeded ${defaultChannels.length} channels');
+  }
+
+  // Get all available channels
+  Stream<List<Channel>> getAllChannels() {
+    return _firestore
+        .collection(_channelsCollection)
+        .orderBy('category')
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Channel.fromMap(doc.data(), doc.id))
+              .toList();
+        });
+  }
+
+  // Get channels user has joined
+  Stream<List<Channel>> getUserChannels(String userId) {
+    return _firestore
+        .collection(_channelsCollection)
+        .where('memberIds', arrayContains: userId)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => Channel.fromMap(doc.data(), doc.id))
+              .toList();
+        });
+  }
+
+  // Join a channel
+  Future<void> joinChannel(String channelId, String userId) async {
+    await _firestore.collection(_channelsCollection).doc(channelId).update({
+      'memberIds': FieldValue.arrayUnion([userId]),
+    });
+  }
+
+  // Leave a channel
+  Future<void> leaveChannel(String channelId, String userId) async {
+    await _firestore.collection(_channelsCollection).doc(channelId).update({
+      'memberIds': FieldValue.arrayRemove([userId]),
+    });
+  }
+
+  // Check if user is a member of a channel
+  Future<bool> isUserMember(String channelId, String userId) async {
+    final doc = await _firestore
+        .collection(_channelsCollection)
+        .doc(channelId)
+        .get();
+    if (!doc.exists) return false;
+
+    final channel = Channel.fromMap(doc.data()!, doc.id);
+    return channel.isMember(userId);
+  }
+
+  // Get single channel by ID
+  Future<Channel?> getChannel(String channelId) async {
+    final doc = await _firestore
+        .collection(_channelsCollection)
+        .doc(channelId)
+        .get();
+    if (!doc.exists) return null;
+
+    return Channel.fromMap(doc.data()!, doc.id);
+  }
+
+  // Update last message info (called when a message is sent)
+  Future<void> updateLastMessage({
+    required String channelId,
+    required String messageText,
+    required String senderId,
+  }) async {
+    await _firestore.collection(_channelsCollection).doc(channelId).update({
+      'lastMessageText': messageText,
+      'lastMessageTime': FieldValue.serverTimestamp(),
+      'lastMessageSenderId': senderId,
+    });
+  }
+
+  // Create a new channel
+  Future<void> createChannel({
+    required String name,
+    required String description,
+    required String category,
+  }) async {
+    // Generate a random color
+    final colors = [
+      const Color(0xFFE91E63), // Pink
+      const Color(0xFF9C27B0), // Purple
+      const Color(0xFF673AB7), // Deep Purple
+      const Color(0xFF3F51B5), // Indigo
+      const Color(0xFF2196F3), // Blue
+      const Color(0xFF00BCD4), // Cyan
+      const Color(0xFF009688), // Teal
+      const Color(0xFF4CAF50), // Green
+      const Color(0xFFFFC107), // Amber
+      const Color(0xFFFF5722), // Deep Orange
+    ];
+    final randomColor = (colors..shuffle()).first;
+
+    final channelData = {
+      'name': name.toLowerCase().replaceAll(' ', '-'),
+      'displayName': name.startsWith('#') ? name : '#$name',
+      'description': description,
+      'category': category,
+      'iconEmoji': '📢', // Default icon, can be customized later
+      'colorValue': randomColor.value,
+      'memberIds': [],
+      'createdAt': FieldValue.serverTimestamp(),
+    };
+
+    await _firestore.collection(_channelsCollection).add(channelData);
+  }
+}

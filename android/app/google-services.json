@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "658896971083",
+    "project_id": "intechat-47c5e",
+    "storage_bucket": "intechat-47c5e.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:658896971083:android:4418af1ea51c3fe3ce74ce",
+        "android_client_info": {
+          "package_name": "com.example.flutter_intechat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBdome6rMwpv2yMRLMFZnZD9m_nhLl4ank"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
