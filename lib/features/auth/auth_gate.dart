@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/brand.dart';
+
 /// Picks the root screen from the auth state, so a saved session skips the
 /// login screen and signing out always returns to it.
 class AuthGate extends StatelessWidget {
@@ -24,9 +26,8 @@ class AuthGate extends StatelessWidget {
       stream: authChanges,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          // The mark while the saved session is being looked up.
+          return const Scaffold(body: Center(child: IcMark(size: 64)));
         }
         return snapshot.data != null && !isProvisioning ? signedIn : signedOut;
       },

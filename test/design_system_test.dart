@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:it_hub/core/theme.dart';
+import 'package:it_hub/core/ui/buttons.dart';
 import 'package:it_hub/core/ui/chips.dart';
 import 'package:it_hub/core/ui/gallery.dart';
 import 'package:it_hub/core/ui/messages.dart';
@@ -51,6 +53,31 @@ void main() {
     );
     expect(tester.getSize(find.byType(CountPill)).width, lessThan(48));
   });
+
+  testWidgets(
+    'buttons keep their size on a desktop-like platform',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: Column(
+              children: [
+                AppButton(label: 'Sign in', expand: true, onPressed: () {}),
+                AppButton(label: 'Soft', onPressed: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(find.byType(AppButton).first).height, 52);
+      expect(
+        tester.getSize(find.byType(AppButton).last).height,
+        greaterThanOrEqualTo(44),
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   // The narrowest phone with large text: nothing may overflow.
   testWidgets('gallery fits 360px at 1.3x text in both themes', (tester) async {

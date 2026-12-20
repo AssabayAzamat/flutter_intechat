@@ -9,7 +9,7 @@ Reference mockups: 25 PNG files (kept outside the repository).
 | 1 done | Tokens, themes, components, gallery | core/ | all of the below |
 | 2 done | Adaptive shell | new core/ui/app_shell.dart, home/home_screen.dart | bottom bar, rail, sidebar, right panel |
 | 2 done | Home | dashboard/presentation/* | LiveBanner, advisor card, AppCard, AppAvatar, ChannelTile |
-| 3 | Sign in, sign up, reset, splash | auth/*.dart | AppTextField, AppButton, AppChip; new AuthHero |
+| 3 done | Sign in, sign up, reset, splash | auth/*.dart | AppTextField, AppButton, AppChip; new AuthHero |
 | 4 | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
 | 4 | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
 | 4 | New chat, new group, group info, profile | search/presentation/user_search_screen.dart, chat/create_group_screen.dart, chat/group_info_screen.dart, profile/user_profile_screen.dart | AppTextField, AppChip, AppCard |
@@ -48,3 +48,8 @@ No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
   next to the sidebar; on phones it opens full screen.
 - "People to meet" reads a few other profiles (`suggestedPeople`), and "Message" opens a direct
   chat. There is no Connect.
+- Phase 3: sign-up shows "Looks good" for a username with a valid format, not "Available":
+  checking whether a name is taken needs a signed-in user (the database rules), so a taken name is
+  reported when the account is created. "Terms of Service" and "Privacy Policy" are bold, not links:
+  there are no such pages yet. "Keep me signed in" is left out: sessions always persist. The
+  theme now uses standard visual density: Flutter's compact default on web shrank buttons to 44px.

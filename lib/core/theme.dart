@@ -26,6 +26,9 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
+      // Not the compact density Flutter picks on desktop and web: touch
+      // targets stay 44px and primary buttons 52px everywhere.
+      visualDensity: VisualDensity.standard,
       extensions: [c],
       scaffoldBackgroundColor: c.background,
       textTheme: text,
