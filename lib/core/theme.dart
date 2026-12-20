@@ -171,8 +171,8 @@ abstract final class AppTheme {
 
 // Theme Notifier for theme persistence
 class ThemeNotifier extends ChangeNotifier {
-  // Stays dark until every screen is on the new tokens; light after that.
-  bool _isDark = true;
+  // Light unless the user chose dark.
+  bool _isDark = false;
   SharedPreferences? _prefs;
 
   bool get isDark => _isDark;
@@ -183,7 +183,7 @@ class ThemeNotifier extends ChangeNotifier {
 
   Future<void> _loadTheme() async {
     _prefs = await SharedPreferences.getInstance();
-    _isDark = _prefs?.getBool('isDarkMode') ?? true;
+    _isDark = _prefs?.getBool('isDarkMode') ?? false;
     notifyListeners();
   }
 

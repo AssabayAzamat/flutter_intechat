@@ -35,3 +35,23 @@ String authMessage(Object error) {
     _ => text.replaceFirst(RegExp(r'^Exception: '), ''),
   };
 }
+
+/// What a new password has to satisfy, and what it does not yet.
+({bool length, bool varied, bool different, bool matches, bool filled})
+passwordRules({
+  required String current,
+  required String next,
+  required String confirm,
+}) => (
+  length: next.length >= 8,
+  varied:
+      RegExp(r'[0-9]').hasMatch(next) || RegExp(r'[^A-Za-z0-9]').hasMatch(next),
+  different: next.isNotEmpty && next != current,
+  matches: confirm.isNotEmpty && confirm == next,
+  filled: current.isNotEmpty,
+);
+
+/// The new password can be sent.
+bool passwordAcceptable(
+  ({bool length, bool varied, bool different, bool matches, bool filled}) r,
+) => r.length && r.varied && r.different && r.matches && r.filled;
