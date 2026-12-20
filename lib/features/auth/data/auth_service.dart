@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import '../../../core/media/attachment.dart';
 import '../models/user_model.dart';
 import '../username.dart';
 
@@ -118,7 +118,11 @@ class AuthService with ChangeNotifier {
 
     await _firestore.runTransaction((transaction) async {
       final current = (await transaction.get(userDoc)).data()?['username'];
-      final updates = <String, dynamic>{'name': name, 'bio': bio};
+      final updates = <String, dynamic>{
+        'name': name,
+        'nameLower': name.toLowerCase(),
+        'bio': bio,
+      };
 
       if (handle.isNotEmpty && handle != current) {
         final usernames = _firestore.collection('usernames');
@@ -247,33 +251,27 @@ class AuthService with ChangeNotifier {
   }
 
   // Upload Profile Photo
-  Future<String> uploadProfilePhoto(File imageFile) async {
+  Future<String> uploadProfilePhoto(PickedAttachment image) async {
     final user = _auth.currentUser;
     if (user == null) {
       throw Exception('No user logged in');
     }
 
-    try {
-      // Create unique filename
-      final fileName =
-          'profile_${user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = _storage.ref().child('profile_photos/$fileName');
+    // The name pattern is fixed by storage.rules.
+    final fileName =
+        'profile_${user.uid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    final ref = _storage.ref().child('profile_photos/$fileName');
+    await ref.putData(
+      image.bytes,
+      SettableMetadata(contentType: image.contentType),
+    );
+    final downloadUrl = await ref.getDownloadURL();
 
-      // Upload file
-      await ref.putFile(imageFile);
+    await _firestore.collection('users').doc(user.uid).update({
+      'photoUrl': downloadUrl,
+    });
 
-      // Get download URL
-      final downloadUrl = await ref.getDownloadURL();
-
-      // Update user document
-      await _firestore.collection('users').doc(user.uid).update({
-        'photoUrl': downloadUrl,
-      });
-
-      notifyListeners();
-      return downloadUrl;
-    } catch (e) {
-      rethrow;
-    }
+    notifyListeners();
+    return downloadUrl;
   }
 }

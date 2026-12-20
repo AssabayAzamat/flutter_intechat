@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../data/conference_service.dart';
+import '../categories.dart';
 import '../models/conference_model.dart';
 import 'widgets/conference_card.dart';
 import 'create_conference_screen.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 
 class ConferenceListScreen extends StatefulWidget {
-  const ConferenceListScreen({super.key});
+  final String? initialCategory;
+
+  const ConferenceListScreen({super.key, this.initialCategory});
 
   @override
   State<ConferenceListScreen> createState() => _ConferenceListScreenState();
@@ -15,20 +18,14 @@ class ConferenceListScreen extends StatefulWidget {
 
 class _ConferenceListScreenState extends State<ConferenceListScreen> {
   final ConferenceService _conferenceService = ConferenceService();
-  String _selectedCategory = 'All';
-  final List<String> _categories = [
-    'All',
-    'Mobile',
-    'AI',
-    'Web',
-    'Cloud',
-    'DevOps',
-  ];
+  late String _selectedCategory = widget.initialCategory ?? 'All';
+  final List<String> _categories = ['All', ...conferenceCategories];
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent, // Background handled by Home
+      // As a tab the background comes from Home.
+      backgroundColor: Navigator.canPop(context) ? null : Colors.transparent,
       appBar: AppBar(
         title: const Text(
           'Upcoming Conferences',

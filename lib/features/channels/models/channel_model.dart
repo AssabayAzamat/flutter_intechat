@@ -104,4 +104,11 @@ class Channel {
   int get memberCount => memberIds.length;
 
   bool isMember(String userId) => memberIds.contains(userId);
+
+  /// Someone else wrote after the user last had the channel open.
+  bool hasUnread(String userId, DateTime? lastReadAt) {
+    final last = lastMessageTime;
+    if (last == null || lastMessageSenderId == userId) return false;
+    return lastReadAt == null || last.isAfter(lastReadAt);
+  }
 }

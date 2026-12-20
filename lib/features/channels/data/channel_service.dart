@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../../../core/media/attachment.dart';
 import '../models/channel_model.dart';
 
 class ChannelService {
@@ -152,17 +155,54 @@ class ChannelService {
     return Channel.fromMap(doc.data()!, doc.id);
   }
 
-  // Update last message info (called when a message is sent)
-  Future<void> updateLastMessage({
+  /// Posts a message and updates the channel preview in one batch.
+  Future<void> sendMessage({
     required String channelId,
-    required String messageText,
-    required String senderId,
+    String text = '',
+    Attachment? attachment,
   }) async {
-    await _firestore.collection(_channelsCollection).doc(channelId).update({
-      'lastMessageText': messageText,
-      'lastMessageTime': FieldValue.serverTimestamp(),
-      'lastMessageSenderId': senderId,
+    final userId = FirebaseAuth.instance.currentUser!.uid;
+    final user = (await _firestore.collection('users').doc(userId).get())
+        .data();
+    final channel = _firestore.collection(_channelsCollection).doc(channelId);
+
+    final batch = _firestore.batch();
+    batch.set(channel.collection('messages').doc(), {
+      'senderId': userId,
+      'senderName': user?['name'] ?? user?['username'] ?? 'Unknown',
+      'text': text,
+      'timestamp': FieldValue.serverTimestamp(),
+      'type': 'text',
+      ...?attachment?.toMap(),
     });
+    batch.update(channel, {
+      'lastMessageText': messagePreview(text, attachment?.type),
+      'lastMessageTime': FieldValue.serverTimestamp(),
+      'lastMessageSenderId': userId,
+    });
+    await batch.commit();
+  }
+
+  CollectionReference<Map<String, dynamic>> _reads(String userId) =>
+      _firestore.collection('users').doc(userId).collection('channelReads');
+
+  /// When the user last had each channel open.
+  Stream<Map<String, DateTime>> readTimes(String userId) {
+    return _reads(userId).snapshots().map(
+      (snapshot) => {
+        for (final doc in snapshot.docs)
+          doc.id:
+              (doc.data()['lastReadAt'] as Timestamp?)?.toDate() ??
+              DateTime.now(),
+      },
+    );
+  }
+
+  Future<void> markRead(String channelId) async {
+    final userId = FirebaseAuth.instance.currentUser!.uid;
+    await _reads(
+      userId,
+    ).doc(channelId).set({'lastReadAt': FieldValue.serverTimestamp()});
   }
 
   // Create a new channel

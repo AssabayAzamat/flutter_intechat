@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../dashboard/presentation/dashboard_screen.dart';
 import '../home/chat_list_screen.dart';
+import '../chat/data/message_service.dart';
+import '../presence/presence.dart';
 import '../conference/presentation/conference_list_screen.dart';
 import '../settings/presentation/settings_screen.dart';
 
@@ -14,12 +16,17 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  late final Stream<int> _unread = MessageService().getUserChatsStream().map(
+    (chats) => chats
+        .where((chat) => !chat.isMuted)
+        .fold(0, (total, chat) => total + chat.unreadCount),
+  );
 
-  final List<Widget> _screens = [
-    const DashboardScreen(),
-    const ChatListScreen(),
-    const ConferenceListScreen(),
-    const SettingsScreen(),
+  final List<Widget> _screens = const [
+    DashboardScreen(),
+    ChatListScreen(),
+    ConferenceListScreen(),
+    SettingsScreen(),
   ];
 
   @override
@@ -27,6 +34,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    return PresenceTracker(child: _shell(theme, isDark));
+  }
+
+  Widget _shell(ThemeData theme, bool isDark) {
     return Scaffold(
       // Background handled by individual screens to allow specific designs
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -68,32 +79,42 @@ class _HomeScreenState extends State<HomeScreen> {
             }),
             height: 70,
           ),
-          child: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: (index) {
-              setState(() => _currentIndex = index);
-            },
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.grid_view), label: 'Home'),
-              NavigationDestination(
-                icon: Icon(Icons.chat_bubble_outline),
-                selectedIcon: Icon(Icons.chat_bubble),
-                label: 'Messages',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.event_outlined),
-                selectedIcon: Icon(Icons.event),
-                label: 'Events',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: 'Settings',
-              ),
-            ],
+          child: StreamBuilder<int>(
+            stream: _unread,
+            builder: (context, snapshot) => _bar(snapshot.data ?? 0),
           ),
         ),
       ).animate().slideY(begin: 1, end: 0, duration: 300.ms),
+    );
+  }
+
+  Widget _badge(IconData icon, int count) =>
+      Badge.count(count: count, isLabelVisible: count > 0, child: Icon(icon));
+
+  Widget _bar(int unread) {
+    return NavigationBar(
+      selectedIndex: _currentIndex,
+      onDestinationSelected: (index) {
+        setState(() => _currentIndex = index);
+      },
+      destinations: [
+        const NavigationDestination(icon: Icon(Icons.grid_view), label: 'Home'),
+        NavigationDestination(
+          icon: _badge(Icons.chat_bubble_outline, unread),
+          selectedIcon: _badge(Icons.chat_bubble, unread),
+          label: 'Messages',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.event_outlined),
+          selectedIcon: Icon(Icons.event),
+          label: 'Events',
+        ),
+        const NavigationDestination(
+          icon: Icon(Icons.settings_outlined),
+          selectedIcon: Icon(Icons.settings),
+          label: 'Settings',
+        ),
+      ],
     );
   }
 }

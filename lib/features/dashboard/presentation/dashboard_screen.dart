@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../ai_advisor/presentation/advisor_card.dart';
 import '../../auth/models/user_model.dart';
+import '../../conference/categories.dart';
+import '../../events/my_schedule_screen.dart';
+import '../../notifications/notifications_screen.dart';
+import '../../search/search_screen.dart';
 import '../../settings/presentation/profile_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../../channels/models/channel_model.dart';
@@ -23,10 +29,19 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen>
     with SingleTickerProviderStateMixin {
   UserModel? _currentUser;
+  StreamSubscription<Object?>? _userSubscription;
   bool _isLoading = true;
   bool _showProfileDropdown = false;
   late AnimationController _dropdownController;
   late Animation<double> _dropdownAnimation;
+
+  final _channelReads = ChannelService().readTimes(
+    FirebaseAuth.instance.currentUser!.uid,
+  );
+
+  void _open(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
 
   @override
   void initState() {
@@ -39,37 +54,36 @@ class _DashboardScreenState extends State<DashboardScreen>
       parent: _dropdownController,
       curve: Curves.easeOut,
     );
-    _loadUserData();
+    _watchUser();
   }
 
   @override
   void dispose() {
+    _userSubscription?.cancel();
     _dropdownController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadUserData() async {
-    try {
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser != null) {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(currentUser.uid)
-            .get();
-
-        if (doc.exists && mounted) {
-          setState(() {
-            _currentUser = UserModel.fromMap(doc.data()!, doc.id);
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      print('Error loading user data: $e');
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
+  // A live subscription: the name and photo also follow profile edits.
+  void _watchUser() {
+    _userSubscription = FirebaseFirestore.instance
+        .collection('users')
+        .doc(FirebaseAuth.instance.currentUser!.uid)
+        .snapshots()
+        .listen(
+          (doc) {
+            final data = doc.data();
+            if (!mounted || data == null || data['name'] == null) return;
+            setState(() {
+              _currentUser = UserModel.fromMap(data, doc.id);
+              _isLoading = false;
+            });
+          },
+          onError: (Object e) {
+            debugPrint('Error loading user data: $e');
+            if (mounted) setState(() => _isLoading = false);
+          },
+        );
   }
 
   @override
@@ -162,21 +176,12 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
             actions: [
-              Container(
-                width: 40,
-                height: 40,
-                margin: const EdgeInsets.only(right: 16),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF232F48)
-                      : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.notifications_outlined,
-                  color: theme.iconTheme.color,
-                ),
+              IconButton(
+                tooltip: 'Notifications',
+                icon: const Icon(Icons.notifications_outlined),
+                onPressed: () => _open(const NotificationsScreen()),
               ),
+              const SizedBox(width: 8),
             ],
           ),
           body: SingleChildScrollView(
@@ -190,153 +195,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                     horizontal: 16,
                     vertical: 12,
                   ),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: inputColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.all(12),
-                          child: Icon(Icons.search, color: textSecondary),
-                        ),
-                        Expanded(
-                          child: TextField(
-                            decoration: InputDecoration(
-                              hintText:
-                                  'Search messages, conferences, or skills',
-                              hintStyle: TextStyle(
-                                color: textSecondary,
-                                fontSize: 14,
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 12,
-                              ),
-                              filled: false,
-                            ),
-                            style: TextStyle(
-                              color: theme.textTheme.bodyMedium?.color,
-                            ),
-                          ),
-                        ),
-                      ],
+                  child: Material(
+                    color: inputColor,
+                    borderRadius: BorderRadius.circular(12),
+                    child: ListTile(
+                      leading: Icon(Icons.search, color: textSecondary),
+                      title: Text(
+                        'Search people, channels, events',
+                        style: TextStyle(color: textSecondary, fontSize: 14),
+                      ),
+                      onTap: () => _open(const SearchScreen()),
                     ),
                   ),
                 ),
 
-                // AI Skill Advisor Card
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF2196F3).withOpacity(0.3),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.auto_awesome,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'AI SKILL ADVISOR',
-                                  style: TextStyle(
-                                    color: Colors.white.withOpacity(0.8),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 1.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'Kubernetes Master Path',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Based on your recent activity, we suggest focusing on Cloud Native Architecture.',
-                              style: TextStyle(
-                                color: Colors.white.withOpacity(0.8),
-                                fontSize: 14,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'View Path',
-                                    style: TextStyle(
-                                      color: primaryBlue,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Icon(
-                                    Icons.arrow_forward,
-                                    size: 16,
-                                    color: primaryBlue,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        Positioned(
-                          right: -30,
-                          bottom: -30,
-                          child: Icon(
-                            Icons.psychology,
-                            size: 120,
-                            color: Colors.white.withOpacity(0.1),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ).animate().slideY(begin: 0.1, end: 0, delay: 100.ms),
+                const AdvisorCard(),
 
                 // Active Discussions
                 Padding(
@@ -435,13 +308,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                     }
 
                     // Show up to 2 channels
-                    return Column(
-                      children: channels.take(2).map((channel) {
-                        return _buildChannelDiscussionItem(
-                          context,
-                          channel: channel,
-                        );
-                      }).toList(),
+                    final userId = FirebaseAuth.instance.currentUser!.uid;
+                    return StreamBuilder<Map<String, DateTime>>(
+                      stream: _channelReads,
+                      builder: (context, reads) => Column(
+                        children: [
+                          for (final channel in channels.take(2))
+                            _buildChannelDiscussionItem(
+                              context,
+                              channel: channel,
+                              unread:
+                                  reads.hasData &&
+                                  channel.hasUnread(
+                                    userId,
+                                    reads.data![channel.id],
+                                  ),
+                            ),
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -460,12 +344,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                           color: theme.textTheme.titleLarge?.color,
                         ),
                       ),
-                      Text(
-                        'Calendar',
-                        style: TextStyle(
-                          color: primaryBlue,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                      GestureDetector(
+                        onTap: () => _open(const MyScheduleScreen()),
+                        child: Text(
+                          'Calendar',
+                          style: TextStyle(
+                            color: primaryBlue,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
                         ),
                       ),
                     ],
@@ -635,18 +522,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                               _dropdownController.reverse();
                             });
 
-                            // Navigate and wait for result
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (context) => const EditProfileScreen(),
                               ),
                             );
-
-                            // Refresh user data after returning
-                            if (mounted) {
-                              _loadUserData();
-                            }
                           },
                         ),
                         Divider(height: 1, color: Colors.grey.withOpacity(0.3)),
@@ -758,7 +639,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: _getCategoryColor(
+                            color: categoryColor(
                               event.category,
                             ).withOpacity(0.1),
                             borderRadius: BorderRadius.circular(4),
@@ -766,7 +647,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           child: Text(
                             event.category.toUpperCase(),
                             style: TextStyle(
-                              color: _getCategoryColor(event.category),
+                              color: categoryColor(event.category),
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
                             ),
@@ -913,21 +794,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Color _getCategoryColor(String category) {
-    switch (category.toLowerCase()) {
-      case 'workshop':
-        return const Color(0xFF2196F3);
-      case 'conference':
-        return const Color(0xFF10B981);
-      case 'meetup':
-        return const Color(0xFFF59E0B);
-      case 'webinar':
-        return const Color(0xFF8B5CF6);
-      default:
-        return const Color(0xFF6366F1);
-    }
-  }
-
   String _formatEventDate(DateTime date) {
     const months = [
       'Jan',
@@ -999,6 +865,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildChannelDiscussionItem(
     BuildContext context, {
     required Channel channel,
+    required bool unread,
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -1066,21 +933,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                     _formatTime(channel.lastMessageTime!),
                     style: TextStyle(color: textSecondary, fontSize: 12),
                   ),
-                if (channel.unreadCount > 0)
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    padding: const EdgeInsets.all(6),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF135BEC),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      channel.unreadCount.toString(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
+                if (unread)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Icon(
+                      Icons.circle,
+                      size: 12,
+                      color: Color(0xFF2196F3),
                     ),
                   ),
               ],

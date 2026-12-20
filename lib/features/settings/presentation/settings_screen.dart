@@ -59,36 +59,6 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // Preferences Section
-          _buildSectionHeader('Preferences', Icons.tune),
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.notifications_outlined,
-            title: 'Notifications',
-            subtitle: 'Manage notification settings',
-            trailing: Switch(
-              value: true,
-              onChanged: (value) {},
-              activeColor: const Color(0xFF2196F3),
-            ),
-          ).animate().fadeIn(delay: 150.ms).slideX(begin: -0.1, end: 0),
-
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.language,
-            title: 'Language',
-            subtitle: 'English',
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Language selection coming soon')),
-              );
-            },
-          ).animate().fadeIn(delay: 200.ms).slideX(begin: -0.1, end: 0),
-
-          const SizedBox(height: 24),
-
           // About Section
           _buildSectionHeader('About', Icons.info_outline),
           const SizedBox(height: 8),

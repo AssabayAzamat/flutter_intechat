@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../core/media/attachment.dart';
+import '../../../core/media/upload_service.dart';
 import '../models/chat_model.dart';
 
 class MessageService {
@@ -54,41 +56,58 @@ class MessageService {
     return chatId;
   }
 
-  // Send a message
-  // Send a message
+  /// Sends text, an uploaded attachment, or both, and bumps the unread
+  /// counter of everyone else in the chat.
   Future<void> sendMessage({
     required String chatId,
-    required String text,
+    String text = '',
+    Attachment? attachment,
   }) async {
     final currentUserId = _auth.currentUser!.uid;
+    final chatRef = _firestore.collection('chats').doc(chatId);
 
-    // Get current user details for the message
-    final userDoc = await _firestore
-        .collection('users')
-        .doc(currentUserId)
-        .get();
-    final userData = userDoc.data() ?? {};
-    final senderName = userData['name'] ?? 'Unknown';
-    final senderPhoto = userData['photoUrl'] ?? '';
+    final userData =
+        (await _firestore.collection('users').doc(currentUserId).get())
+            .data() ??
+        {};
+    final participants = List<String>.from(
+      (await chatRef.get()).data()?['participants'] ?? [],
+    );
 
-    // Add message to messages subcollection
-    await _firestore
+    final batch = _firestore.batch();
+    batch.set(chatRef.collection('messages').doc(), {
+      'text': text,
+      'senderId': currentUserId,
+      'senderName': userData['name'] ?? 'Unknown',
+      'senderPhoto': userData['photoUrl'] ?? '',
+      'timestamp': FieldValue.serverTimestamp(),
+      'read': false,
+      ...?attachment?.toMap(),
+    });
+    batch.update(chatRef, {
+      'lastMessage': messagePreview(text, attachment?.type),
+      'lastMessageTime': FieldValue.serverTimestamp(),
+      for (final id in participants)
+        if (id != currentUserId) 'unread.$id': FieldValue.increment(1),
+    });
+    await batch.commit();
+  }
+
+  /// Unread messages waiting for the current user in one chat.
+  Stream<int> unreadStream(String chatId) {
+    final currentUserId = _auth.currentUser!.uid;
+    return _firestore
         .collection('chats')
         .doc(chatId)
-        .collection('messages')
-        .add({
-          'text': text,
-          'senderId': currentUserId,
-          'senderName': senderName,
-          'senderPhoto': senderPhoto,
-          'timestamp': FieldValue.serverTimestamp(),
-          'read': false,
-        });
+        .snapshots()
+        .map(
+          (doc) => (doc.data()?['unread']?[currentUserId] as num? ?? 0).toInt(),
+        );
+  }
 
-    // Update chat metadata with last message
+  Future<void> markRead(String chatId) async {
     await _firestore.collection('chats').doc(chatId).update({
-      'lastMessage': text,
-      'lastMessageTime': FieldValue.serverTimestamp(),
+      'unread.${_auth.currentUser!.uid}': 0,
     });
   }
 
@@ -218,6 +237,13 @@ class MessageService {
     if (updates.isNotEmpty) {
       await _firestore.collection('chats').doc(chatId).update(updates);
     }
+  }
+
+  /// Uploads a new group photo and returns its URL.
+  Future<String> setGroupIcon(String chatId, PickedAttachment image) async {
+    final icon = await UploadService.upload('group_icons/$chatId', image);
+    await updateGroupInfo(chatId: chatId, photoUrl: icon.url);
+    return icon.url;
   }
 
   // Remove participant from group
