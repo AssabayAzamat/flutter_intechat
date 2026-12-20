@@ -66,3 +66,9 @@ No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
   10 minutes before". "Reminder on" is not shown: reminders do not exist. Channel categories are
   the stored ones; "N online" per channel is not shown. Initialize-default-channels is in the
   channels overflow menu.
+- Phase 6: search tabs and highlight, AI advisor ("Powered by Claude"), notifications built from
+  live unread data, Me, edit profile (no skills or mentor: no backend), change password with a
+  rules checklist. Light is now the default theme.
+- Phase 7: remaining literals are the category palette (`categories.dart`), white overlays on
+  coloured headers and stored channel colours in `channel_service.dart` (data, not styling).
+  Analyze clean, 82 tests pass, web and debug APK build. Not deployed; no PR opened.

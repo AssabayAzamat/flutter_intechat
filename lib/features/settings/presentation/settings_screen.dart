@@ -243,8 +243,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         FilledButton(
                           onPressed: () => _open(const EditProfileScreen()),
                           style: FilledButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF12141D),
+                            backgroundColor: AppColors.onInk,
+                            foregroundColor: c.ink,
                           ),
                           child: const Text('Edit profile'),
                         ),
