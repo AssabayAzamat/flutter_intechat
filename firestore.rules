@@ -44,6 +44,23 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.from == me();
     }
 
+    // The community feed: posts and job posts.
+    match /posts/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.authorId == me()
+        && request.resource.data.kind in ['post', 'job']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.likedBy == []
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn()
+        && changed().hasOnly(['likedBy'])
+        && onlyMeToggled(resource.data.likedBy, request.resource.data.likedBy);
+      allow delete: if signedIn() && resource.data.authorId == me();
+    }
+
     match /usernames/{name} {
       allow get: if signedIn();
       allow create: if signedIn()

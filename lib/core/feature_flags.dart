@@ -3,7 +3,7 @@
 library;
 
 /// Social feed, "New post", reactions, job posts.
-const kEnableFeed = false;
+const kEnableFeed = true;
 
 /// Voice lounges.
 const kEnableLounges = false;

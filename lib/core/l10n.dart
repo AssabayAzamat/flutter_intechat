@@ -58,6 +58,16 @@ const _ru = {
   'Change photo': 'Сменить фото',
   'Back': 'Назад',
   'Sign in': 'Войти',
+  'Feed': 'Лента',
+  'Community': 'Сообщество',
+  'New post': 'Новая запись',
+  'Post': 'Запись',
+  'Posts': 'Записи',
+  'Job': 'Вакансия',
+  'Jobs': 'Вакансии',
+  'Publish': 'Опубликовать',
+  'Delete': 'Удалить',
+  'See all': 'Все',
 };
 
 const _kk = {
@@ -109,6 +119,16 @@ const _kk = {
   'Change photo': 'Суретті ауыстыру',
   'Back': 'Артқа',
   'Sign in': 'Кіру',
+  'Feed': 'Лента',
+  'Community': 'Қауымдастық',
+  'New post': 'Жаңа жазба',
+  'Post': 'Жазба',
+  'Posts': 'Жазбалар',
+  'Job': 'Вакансия',
+  'Jobs': 'Вакансиялар',
+  'Publish': 'Жариялау',
+  'Delete': 'Жою',
+  'See all': 'Барлығы',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

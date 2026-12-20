@@ -84,11 +84,15 @@ class HomeView extends StatefulWidget {
   final HomeActions actions;
   final bool desktop;
 
+  /// The community feed card; absent where the feed is off.
+  final Widget? feed;
+
   const HomeView({
     super.key,
     required this.data,
     required this.actions,
     required this.desktop,
+    this.feed,
   });
 
   @override
@@ -128,6 +132,7 @@ class _HomeViewState extends State<HomeView> {
                           ..._liveBanners(),
                           _advisor(),
                           _upcomingCard(context),
+                          ?widget.feed,
                           _channelsCard(context),
                           if (data.people.isNotEmpty) _peopleCard(context),
                         ],
@@ -156,6 +161,7 @@ class _HomeViewState extends State<HomeView> {
                     _topBar(context),
                     ..._liveBanners(),
                     _upcomingCard(context),
+                    ?widget.feed,
                     _channelsCard(context, all: true),
                   ]),
                 ),
