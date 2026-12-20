@@ -1,9 +1,131 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow authenticated users to read/write everything (for now)
-    match /{document=**} {
-      allow read, write: if request.auth != null;
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    // True when the only difference between two lists is the caller.
+    function onlyMeToggled(before, after) {
+      return after.toSet().difference(before.toSet()).hasOnly([me()])
+        && before.toSet().difference(after.toSet()).hasOnly([me()]);
+    }
+    function ownsUsername(name) {
+      return name.matches('^[a-z0-9_]{3,20}$')
+        && getAfter(/databases/$(database)/documents/usernames/$(name)).data.uid == me();
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && userId == me()
+        && request.resource.data.id == me()
+        && ownsUsername(request.resource.data.username);
+      allow update: if signedIn() && userId == me()
+        && !changed().hasAny(['id'])
+        && (!changed().hasAny(['username'])
+            || ownsUsername(request.resource.data.username));
+    }
+
+    match /usernames/{name} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && name.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me();
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    match /chats/{chatId} {
+      function isMember() { return me() in resource.data.participants; }
+      function isGroup() { return resource.data.get('isGroup', false) == true; }
+      function isGroupAdmin() {
+        return isGroup() && me() in resource.data.get('admins', []);
+      }
+
+      // getOrCreateChat() reads a direct chat before it exists.
+      allow get: if signedIn()
+        && (resource == null ? me() in chatId.split('_') : isMember());
+      allow list: if signedIn() && isMember();
+
+      allow create: if signedIn()
+        && me() in request.resource.data.participants
+        && (request.resource.data.get('isGroup', false) == true
+          ? request.resource.data.admins == [me()]
+              && request.resource.data.createdBy == me()
+          : request.resource.data.participants.size() == 2
+              && request.resource.data.participants.toSet()
+                  == chatId.split('_').toSet());
+
+      allow update: if signedIn() && isMember() && (
+        // Any member: last message preview and their own pin/mute.
+        (changed().hasOnly(['lastMessage', 'lastMessageTime', 'userSettings'])
+          && request.resource.data.get('userSettings', {})
+              .diff(resource.data.get('userSettings', {}))
+              .affectedKeys().hasOnly([me()]))
+        // Any member: leave, removing only themselves.
+        || (changed().hasOnly(['participants', 'participantsMap', 'admins'])
+          && request.resource.data.participants.toSet()
+              == resource.data.participants.toSet().difference([me()].toSet())
+          && request.resource.data.get('admins', []).toSet()
+              == resource.data.get('admins', []).toSet().difference([me()].toSet())
+          && request.resource.data.get('participantsMap', {})
+              .diff(resource.data.get('participantsMap', {}))
+              .affectedKeys().hasOnly([me()]))
+        // Group admins: members, roles and group info.
+        || (isGroupAdmin()
+          && !changed().hasAny(['createdBy', 'createdAt', 'isGroup']))
+      );
+
+      match /messages/{messageId} {
+        function chat() {
+          return get(/databases/$(database)/documents/chats/$(chatId)).data;
+        }
+        function chatAfter() {
+          return getAfter(/databases/$(database)/documents/chats/$(chatId)).data;
+        }
+
+        allow read: if signedIn() && me() in chat().participants;
+        allow create: if signedIn() && me() in chat().participants && (
+          (request.resource.data.senderId == me()
+            && !('isSystem' in request.resource.data))
+          // Join/leave notices written together with the membership change.
+          || (request.resource.data.senderId == 'system'
+            && chat().get('isGroup', false) == true
+            && (me() in chat().get('admins', [])
+              || !(me() in chatAfter().participants)))
+        );
+      }
+    }
+
+    match /channels/{channelId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.memberIds == [];
+      allow update: if signedIn() && (
+        (changed().hasOnly(['memberIds'])
+          && onlyMeToggled(resource.data.memberIds, request.resource.data.memberIds))
+        || (changed().hasOnly(
+              ['lastMessageText', 'lastMessageTime', 'lastMessageSenderId'])
+          && request.resource.data.lastMessageSenderId == me())
+      );
+
+      match /messages/{messageId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && request.resource.data.senderId == me();
+      }
+    }
+
+    match /community_conferences/{conferenceId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.hostId == me();
+      allow update: if signedIn() && (
+        (resource.data.hostId == me() && request.resource.data.hostId == me())
+        || (changed().hasOnly(['interestedUserIds'])
+          && onlyMeToggled(resource.data.get('interestedUserIds', []),
+                           request.resource.data.interestedUserIds))
+      );
+      allow delete: if signedIn() && resource.data.hostId == me();
     }
   }
 }

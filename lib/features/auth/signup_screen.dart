@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import 'data/auth_service.dart';
-import '../home/home_screen.dart';
+import 'username.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -63,11 +63,7 @@ class _SignupScreenState extends State<SignupScreen> {
               '${_selectedTechStack} Developer | ${_bioController.text.trim()}',
         );
         if (mounted) {
-          Navigator.pushAndRemoveUntil(
-            context,
-            MaterialPageRoute(builder: (context) => const HomeScreen()),
-            (route) => false,
-          );
+          Navigator.popUntil(context, (route) => route.isFirst);
         }
       } catch (e) {
         if (mounted) {
@@ -86,11 +82,7 @@ class _SignupScreenState extends State<SignupScreen> {
     try {
       await context.read<AuthService>().signInWithGoogle();
       if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
-          (route) => false,
-        );
+        Navigator.popUntil(context, (route) => route.isFirst);
       }
     } catch (e) {
       if (mounted) {
@@ -165,7 +157,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   label: 'Username',
                   hint: '@username',
                   icon: Icons.alternate_email,
-                  validator: (v) => v!.isEmpty ? 'Username is required' : null,
+                  validator: validateUsername,
                 ).animate().fadeIn(delay: 250.ms),
 
                 const SizedBox(height: 16),

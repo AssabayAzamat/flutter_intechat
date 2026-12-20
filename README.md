@@ -1,16 +1,35 @@
-# flutter_intechat
+# InteChat
 
-A new Flutter project.
+Multiplatform (web, mobile, desktop) chat, channels and events app for IT specialists, built with Flutter and Firebase.
 
-## Getting Started
+## Run
 
-This project is a starting point for a Flutter application.
+```
+flutter pub get
+flutter run -d chrome
+```
 
-A few resources to get you started if this is your first Flutter project:
+## Test
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+```
+flutter test
+npm ci --prefix firestore-tests
+firebase emulators:exec --only firestore --project demo-intechat "npm --prefix firestore-tests test"
+```
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The rules tests need Java 21+.
+
+## Deploy
+
+Database rules and indexes (needs access to the `intechat-47c5e` Firebase project):
+
+```
+firebase deploy --only firestore,storage --project intechat-47c5e
+```
+
+Web:
+
+```
+flutter build web
+vercel deploy build/web --prod
+```

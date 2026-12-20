@@ -51,7 +51,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
@@ -70,7 +70,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome, size: 16, color: Color(0xFF2196F3)),
+                const Icon(
+                  Icons.auto_awesome,
+                  size: 16,
+                  color: Color(0xFF2196F3),
+                ),
                 const SizedBox(width: 4),
                 Text(
                   'Ollama',
@@ -151,8 +155,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                 ? const Color(0xFF2196F3)
                                 : const Color(0xFF1A2332),
                             borderRadius: BorderRadius.circular(20).copyWith(
-                              bottomRight: isUser ? const Radius.circular(4) : null,
-                              bottomLeft: isUser ? null : const Radius.circular(4),
+                              bottomRight: isUser
+                                  ? const Radius.circular(4)
+                                  : null,
+                              bottomLeft: isUser
+                                  ? null
+                                  : const Radius.circular(4),
                             ),
                           ),
                           child: Text(
@@ -162,7 +170,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
                               fontSize: 15,
                             ),
                           ),
-                        ).animate().fadeIn().slideY(begin: 0.1, end: 0);
+                        ).animate().fadeIn().slideY(begin: 0.1, end: 0),
+                      );
                     },
                   ),
           ),

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../auth/data/auth_service.dart';
+import '../../auth/username.dart';
 import '../../auth/models/user_model.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -177,9 +178,9 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                 width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () {
-                    context.read<AuthService>().signOut();
-                    // Navigate to Login is likely handled by AuthWrapper stream,
-                    // but if not, we might need manual nav. Assuming StreamBuilder.
+                    final auth = context.read<AuthService>();
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    auth.signOut();
                   },
                   icon: const Icon(Icons.logout),
                   label: const Text('Sign Out'),
@@ -547,21 +548,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter a username';
-                  }
-                  if (value.length < 3) {
-                    return 'Username must be at least 3 characters';
-                  }
-                  if (value.length > 20) {
-                    return 'Username must be less than 20 characters';
-                  }
-                  if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(value)) {
-                    return 'Only letters, numbers and underscores allowed';
-                  }
-                  return null;
-                },
+                validator: validateUsername,
               ),
 
               const SizedBox(height: 16),

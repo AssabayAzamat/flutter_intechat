@@ -4,7 +4,6 @@ import '../data/conference_service.dart';
 import '../models/conference_model.dart';
 import 'widgets/conference_card.dart';
 import 'create_conference_screen.dart';
-import 'delete_ai_conferences_screen.dart';
 import '../../../core/widgets/shimmer_loading.dart';
 
 class ConferenceListScreen extends StatefulWidget {
@@ -36,18 +35,6 @@ class _ConferenceListScreenState extends State<ConferenceListScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.cleaning_services, color: Colors.orange),
-            tooltip: 'Clean Up AI Conferences',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const DeleteAIConferencesScreen(),
-                ),
-              );
-            },
-          ),
           IconButton(
             icon: const Icon(Icons.add, color: Colors.white),
             tooltip: 'Create Conference',
