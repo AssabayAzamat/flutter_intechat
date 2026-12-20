@@ -1,26 +1,35 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/data/message_pager.dart';
 import '../../core/media/attachment.dart';
 import '../../core/media/attachment_view.dart';
 import '../../core/media/upload_service.dart';
+import '../../core/ui/avatar.dart';
+import '../../core/ui/buttons.dart';
+import '../../core/ui/messages.dart';
+import '../../core/ui/tokens.dart';
 import '../../core/widgets/message_composer.dart';
-import '../presence/presence.dart';
-import '../../core/data/message_pager.dart';
-import '../../core/users/user_cache.dart';
-import '../../core/widgets/avatar.dart';
 import '../../core/widgets/message_list.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import '../presence/presence.dart';
+import '../presence/user_avatar.dart';
+import '../profile/user_profile_screen.dart';
+import 'data/message_service.dart';
 import 'group_info_screen.dart';
 import 'models/chat_model.dart';
-import 'data/message_service.dart';
-import '../profile/user_profile_screen.dart';
 
+/// A direct chat, or a group when [otherUserId] is empty.
 class ChatScreen extends StatefulWidget {
   final String chatId;
   final String otherUserId;
   final String otherUserName;
   final String otherUserPhotoUrl;
+
+  /// Shown next to the chat list: no back button.
+  final bool embedded;
 
   const ChatScreen({
     super.key,
@@ -28,6 +37,7 @@ class ChatScreen extends StatefulWidget {
     required this.otherUserId,
     required this.otherUserName,
     required this.otherUserPhotoUrl,
+    this.embedded = false,
   });
 
   @override
@@ -50,7 +60,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _pager.start();
     _chat = _messageService.chatStream(widget.chatId).listen(
       (chat) {
-        _participants = chat.participants;
+        if (mounted) setState(() => _participants = chat.participants);
         // Clear the counter while this chat is the screen being looked at.
         if (chat.unread > 0 &&
             mounted &&
@@ -88,6 +98,21 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  void _openHeader() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _isGroup
+            ? GroupInfoScreen(chatId: widget.chatId)
+            : UserProfileScreen(
+                userId: widget.otherUserId,
+                userName: widget.otherUserName,
+                photoUrl: widget.otherUserPhotoUrl,
+              ),
+      ),
+    );
+  }
+
   void _openProfile(String userId) {
     Navigator.push(
       context,
@@ -95,207 +120,176 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _emptyState() => Center(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey[600]),
-        const SizedBox(height: 16),
-        Text(
-          'No messages yet',
-          style: TextStyle(color: Colors.grey[400], fontSize: 16),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Send a message to start the conversation',
-          style: TextStyle(color: Colors.grey[600], fontSize: 14),
-        ),
-      ],
-    ),
-  );
+  PreferredSizeWidget _appBar(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final canGoBack = !widget.embedded && Navigator.canPop(context);
+    final members = _participants?.length;
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        elevation: 0,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Row(
+    return AppBar(
+      automaticallyImplyLeading: false,
+      titleSpacing: canGoBack ? 0 : 16,
+      leading: canGoBack
+          ? IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(LucideIcons.chevronLeft),
+            )
+          : null,
+      title: InkWell(
+        onTap: _openHeader,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+        child: Row(
           children: [
             if (_isGroup)
-              Avatar(
+              AppAvatar(
                 name: widget.otherUserName,
                 photoUrl: widget.otherUserPhotoUrl,
-                icon: Icons.group,
+                size: 40,
+                ink: true,
+                icon: LucideIcons.users,
               )
             else
-              LiveAvatar(
+              UserAvatar(
                 userId: widget.otherUserId,
                 name: widget.otherUserName,
                 photoUrl: widget.otherUserPhotoUrl,
+                size: 40,
               ),
             const SizedBox(width: 12),
             Expanded(
-              child: GestureDetector(
-                onTap: () {
-                  if (_isGroup) {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            GroupInfoScreen(chatId: widget.chatId),
-                      ),
-                    );
-                  } else {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => UserProfileScreen(
-                          userId: widget.otherUserId,
-                          userName: widget.otherUserName,
-                          photoUrl: widget.otherUserPhotoUrl,
-                        ),
-                      ),
-                    );
-                  }
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.otherUserName.isEmpty
+                        ? 'Unknown'
+                        : widget.otherUserName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
+                  ),
+                  if (_isGroup)
                     Text(
-                      _isGroup
-                          ? widget.otherUserName
-                          : (widget.otherUserName.isNotEmpty
-                                ? widget.otherUserName
-                                : 'Unknown'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (_isGroup)
-                      const Text(
-                        'Group Chat',
-                        style: TextStyle(fontSize: 11, color: Colors.grey),
-                      )
-                    else
-                      PresenceText(userId: widget.otherUserId),
-                  ],
-                ),
+                      members == null ? 'Group' : 'Group · $members members',
+                      style: text.bodySmall,
+                    )
+                  else
+                    PresenceText(userId: widget.otherUserId),
+                ],
               ),
             ),
           ],
         ),
       ),
+      actions: [
+        if (_isGroup)
+          AppIconButton(
+            icon: LucideIcons.info,
+            label: 'Group info',
+            onPressed: _openHeader,
+          ),
+        const SizedBox(width: 12),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, color: c.divider),
+      ),
+    );
+  }
+
+  Widget _empty(BuildContext context) {
+    final c = context.colors;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(LucideIcons.messageCircle, size: 44, color: c.textFaint),
+            const SizedBox(height: 12),
+            Text(
+              'No messages yet',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Send a message to start the conversation',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _message(BuildContext context, MessageDoc doc, MessageDoc? older) {
+    final msg = ChatMessage.fromMap(doc.data(), doc.id);
+    final mine = msg.senderId == _currentUserId;
+    final prevTime = older == null
+        ? null
+        : ChatMessage.fromMap(older.data(), older.id).timestamp;
+    final newDay = prevTime == null || !sameDay(prevTime, msg.timestamp);
+    final attachment = msg.attachment;
+
+    final Widget content;
+    if (msg.senderId == 'system') {
+      content = SystemNote(msg.text);
+    } else {
+      content = MessageBubble(
+        mine: mine,
+        text: msg.text,
+        time: clockTime(msg.timestamp),
+        sender: _isGroup && !mine ? msg.senderName : null,
+        leading: _isGroup && !mine
+            ? UserAvatar(
+                userId: msg.senderId,
+                name: msg.senderName,
+                photoUrl: msg.senderPhoto,
+                size: 32,
+                presence: false,
+                onTap: () => _openProfile(msg.senderId),
+              )
+            : null,
+        bare:
+            attachment != null && hasOwnSurface(attachment) && msg.text.isEmpty,
+        attachment: attachment == null
+            ? null
+            : AttachmentView(attachment: attachment, mine: mine),
+      );
+    }
+
+    return Column(
+      children: [
+        if (newDay) DateChip(dayLabel(msg.timestamp, DateTime.now())),
+        content,
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      // Conversations lie on the surface color so the bubbles show.
+      backgroundColor: c.surface,
+      appBar: _appBar(context),
       body: Column(
         children: [
           Expanded(
             child: MessageList(
               pager: _pager,
               currentUserId: _currentUserId,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-              empty: _emptyState(),
-              itemBuilder: (context, doc) {
-                final msg = ChatMessage.fromMap(doc.data(), doc.id);
-                final isMe = msg.senderId == _currentUserId;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Row(
-                    mainAxisAlignment: isMe
-                        ? MainAxisAlignment.end
-                        : MainAxisAlignment.start,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (!isMe) ...[
-                        LiveAvatar(
-                          userId: msg.senderId,
-                          name: msg.senderName,
-                          photoUrl: msg.senderPhoto,
-                          radius: 14,
-                          onTap: () => _openProfile(msg.senderId),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isMe
-                                ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.only(
-                              topLeft: const Radius.circular(20),
-                              topRight: const Radius.circular(20),
-                              bottomLeft: isMe
-                                  ? const Radius.circular(20)
-                                  : const Radius.circular(4),
-                              bottomRight: isMe
-                                  ? const Radius.circular(4)
-                                  : const Radius.circular(20),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_isGroup && !isMe)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: UserBuilder(
-                                    userId: msg.senderId,
-                                    builder: (context, data) => Text(
-                                      data?['name'] ?? msg.senderName,
-                                      style: TextStyle(
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              if (msg.attachment != null)
-                                AttachmentView(attachment: msg.attachment!),
-                              if (msg.text.isNotEmpty)
-                                Text(
-                                  msg.text,
-                                  style: Theme.of(context).textTheme.bodyLarge
-                                      ?.copyWith(
-                                        color: isMe
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.onPrimary
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
-                                      ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              empty: _empty(context),
+              itemBuilder: _message,
             ),
           ),
           MessageComposer(
-            hint: 'Type a message...',
+            hint: _isGroup
+                ? 'Message ${widget.otherUserName}'
+                : 'Message ${widget.otherUserName.split(' ').first}',
             onSendText: _sendText,
             onSendAttachment: _sendAttachment,
           ),

@@ -10,9 +10,9 @@ Reference mockups: 25 PNG files (kept outside the repository).
 | 2 done | Adaptive shell | new core/ui/app_shell.dart, home/home_screen.dart | bottom bar, rail, sidebar, right panel |
 | 2 done | Home | dashboard/presentation/* | LiveBanner, advisor card, AppCard, AppAvatar, ChannelTile |
 | 3 done | Sign in, sign up, reset, splash | auth/*.dart | AppTextField, AppButton, AppChip; new AuthHero |
-| 4 | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
-| 4 | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
-| 4 | New chat, new group, group info, profile | search/presentation/user_search_screen.dart, chat/create_group_screen.dart, chat/group_info_screen.dart, profile/user_profile_screen.dart | AppTextField, AppChip, AppCard |
+| 4 done | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
+| 4 done | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
+| 4 done | New chat, new group, group info, profile | search/presentation/user_search_screen.dart, chat/create_group_screen.dart, chat/group_info_screen.dart, profile/user_profile_screen.dart | AppTextField, AppChip, AppCard |
 | 5 | Channels and create sheet | channels/presentation/channel_discovery_screen.dart (new tab) | ChannelTile, AppChip |
 | 5 | Events, detail (new route), host, schedule | conference/presentation/*, events/my_schedule_screen.dart | EventCard, EventDateBlock, LiveBadge; new WeekStrip |
 | 6 | Search, AI chat, advisor, notifications | search/, ai_advisor/, notifications/ | SectionLabel, MessageBubble, EmptyState |
@@ -53,3 +53,9 @@ No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
   reported when the account is created. "Terms of Service" and "Privacy Policy" are bold, not links:
   there are no such pages yet. "Keep me signed in" is left out: sessions always persist. The
   theme now uses standard visual density: Flutter's compact default on web shrank buttons to 44px.
+- Phase 4: the list | chat split works from tablet width; on phones a chat opens full screen.
+  "Online now" reads the profiles of up to twelve recent direct chats (already cached for avatars).
+  Chat headers have no call buttons (`kEnableInAppCalls`); group info has Mute, Add and Photo in
+  place of Call, Video, Mute and Search, and no "Media, files & links" row (it would need a new
+  query). The profile no longer shows the e-mail address of other people. The "Mentions" filter,
+  read ticks and "is typing" stay off: there is no data.

@@ -62,6 +62,9 @@ class MessageBubble extends StatelessWidget {
   /// Null hides the ticks: there is no read data yet.
   final bool? read;
 
+  /// No bubble around the content: a file card or a picture on its own.
+  final bool bare;
+
   const MessageBubble({
     super.key,
     required this.mine,
@@ -73,6 +76,7 @@ class MessageBubble extends StatelessWidget {
     this.quote,
     this.reactions,
     this.read,
+    this.bare = false,
   });
 
   @override
@@ -84,16 +88,20 @@ class MessageBubble extends StatelessWidget {
     const big = Radius.circular(18), small = Radius.circular(4);
 
     final bubble = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: mine ? c.primary : c.bubble,
-        borderRadius: BorderRadius.only(
-          topLeft: mine ? big : small,
-          topRight: mine ? small : big,
-          bottomLeft: big,
-          bottomRight: big,
-        ),
-      ),
+      padding: bare
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: bare
+          ? null
+          : BoxDecoration(
+              color: mine ? c.primary : c.bubble,
+              borderRadius: BorderRadius.only(
+                topLeft: mine ? big : small,
+                topRight: mine ? small : big,
+                bottomLeft: big,
+                bottomRight: big,
+              ),
+            ),
       child: IntrinsicWidth(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,4 +266,53 @@ class DateChip extends StatelessWidget {
       ),
     );
   }
+}
+
+String clockTime(DateTime time) =>
+    '${time.hour.toString().padLeft(2, '0')}:'
+    '${time.minute.toString().padLeft(2, '0')}';
+
+bool sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// "Today", "Yesterday", then "Mon, Dec 22".
+String dayLabel(DateTime day, DateTime now) {
+  if (sameDay(day, now)) return 'Today';
+  if (sameDay(day, now.subtract(const Duration(days: 1)))) return 'Yesterday';
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final year = day.year == now.year ? '' : ', ${day.year}';
+  return '${days[day.weekday - 1]}, ${months[day.month - 1]} ${day.day}$year';
+}
+
+/// A join or leave notice in the middle of a conversation.
+class SystemNote extends StatelessWidget {
+  final String text;
+
+  const SystemNote(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Center(
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: AppType.body(12.5).copyWith(color: context.colors.textMuted),
+      ),
+    ),
+  );
 }

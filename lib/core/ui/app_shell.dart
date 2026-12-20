@@ -59,7 +59,10 @@ class AppShell extends StatelessWidget {
     final c = context.colors;
     return LayoutBuilder(
       builder: (context, box) => switch (ShellLayout.of(box.maxWidth)) {
-        ShellLayout.phone => Scaffold(body: body, bottomNavigationBar: _bar(c)),
+        ShellLayout.phone => Scaffold(
+          body: body,
+          bottomNavigationBar: _bar(context, c),
+        ),
         ShellLayout.tablet => Scaffold(
           body: SafeArea(
             child: Row(
@@ -94,7 +97,7 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  Widget _icon(AppDestination destination) {
+  Widget _icon(BuildContext context, AppDestination destination) {
     if (destination == AppDestination.me) {
       return AppAvatar(
         name: user.name,
@@ -105,10 +108,15 @@ class AppShell extends StatelessWidget {
     }
     final icon = Icon(destination.icon);
     if (destination != AppDestination.chats || unreadChats == 0) return icon;
-    return Badge.count(count: unreadChats, child: icon);
+    return Badge.count(
+      count: unreadChats,
+      backgroundColor: context.colors.primary,
+      textColor: AppColors.onFill,
+      child: icon,
+    );
   }
 
-  Widget _bar(AppColors c) => DecoratedBox(
+  Widget _bar(BuildContext context, AppColors c) => DecoratedBox(
     decoration: BoxDecoration(
       border: Border(top: BorderSide(color: c.border)),
     ),
@@ -118,7 +126,7 @@ class AppShell extends StatelessWidget {
       destinations: [
         for (final destination in AppDestination.values)
           NavigationDestination(
-            icon: _icon(destination),
+            icon: _icon(context, destination),
             label: destination.label,
           ),
       ],
@@ -153,7 +161,7 @@ class AppShell extends StatelessWidget {
               destinations: [
                 for (final destination in AppDestination.values)
                   NavigationRailDestination(
-                    icon: _icon(destination),
+                    icon: _icon(context, destination),
                     label: Text(destination.label),
                   ),
               ],

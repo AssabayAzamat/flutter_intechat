@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../core/ui/app_shell.dart';
+import '../../core/ui/cards.dart';
+import '../../core/ui/tokens.dart';
 import '../../core/users/user_cache.dart';
 import '../ai_advisor/data/ai_service.dart';
 import '../ai_advisor/data/recommendation.dart';
@@ -14,6 +18,7 @@ import '../channels/presentation/channel_chat_screen.dart';
 import '../channels/presentation/channel_discovery_screen.dart';
 import '../chat/chat_screen.dart';
 import '../chat/data/message_service.dart';
+import '../chat/models/chat_model.dart';
 import '../conference/data/conference_service.dart';
 import '../conference/models/conference_model.dart';
 import '../conference/presentation/conference_list_screen.dart';
@@ -45,6 +50,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// The channel shown next to the sidebar on a wide screen.
   Channel? _channel;
+
+  /// The chat shown next to the chat list from tablet width.
+  ChatPreview? _chat;
   bool _askAi = false;
   List<UserModel> _people = [];
 
@@ -187,12 +195,47 @@ class _HomeScreenState extends State<HomeScreen> {
                   data: _data(),
                   actions: _actions(desktop),
                 ),
-                const ChatListScreen(),
+                _chats(context),
                 const ConferenceListScreen(),
                 const ChannelDiscoveryScreen(),
                 const SettingsScreen(),
               ],
             ),
+    );
+  }
+
+  /// Phones: the list. Wider: the list and the open chat side by side.
+  Widget _chats(BuildContext context) {
+    final wide =
+        ShellLayout.of(MediaQuery.sizeOf(context).width) != ShellLayout.phone;
+    if (!wide) return const ChatListScreen();
+    final chat = _chat;
+    return Row(
+      children: [
+        SizedBox(
+          width: 360,
+          child: ChatListScreen(
+            selectedChatId: chat?.id,
+            onOpen: (value) => setState(() => _chat = value),
+          ),
+        ),
+        VerticalDivider(width: 1, color: context.colors.divider),
+        Expanded(
+          child: chat == null
+              ? const EmptyState(
+                  icon: LucideIcons.messageCircle,
+                  message: 'Select a chat to start messaging',
+                )
+              : ChatScreen(
+                  key: ValueKey(chat.id),
+                  embedded: true,
+                  chatId: chat.id,
+                  otherUserId: chat.otherUserId,
+                  otherUserName: chat.name,
+                  otherUserPhotoUrl: chat.avatarUrl,
+                ),
+        ),
+      ],
     );
   }
 

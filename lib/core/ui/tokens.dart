@@ -201,7 +201,8 @@ AvatarTone avatarTone(String seed) {
   for (final unit in seed.codeUnits) {
     hash = (hash * 31 + unit) & 0x3fffffff;
   }
-  return avatarTones[hash % avatarTones.length];
+  // The ink tone is for groups; people get one of the five colored tones.
+  return avatarTones[hash % (avatarTones.length - 1)];
 }
 
 const _platformColors = {
