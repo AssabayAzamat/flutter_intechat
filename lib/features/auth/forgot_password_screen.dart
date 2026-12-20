@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -92,7 +93,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             child: TextButton.icon(
               onPressed: () => Navigator.pop(context),
               icon: const Icon(LucideIcons.arrowLeft, size: 18),
-              label: const Text('Back'),
+              label: Text(context.tr('Back')),
             ),
           ),
         Align(

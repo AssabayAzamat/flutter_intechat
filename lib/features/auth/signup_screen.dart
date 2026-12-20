@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -150,7 +151,7 @@ class _SignupScreenState extends State<SignupScreen> {
             child: TextButton.icon(
               onPressed: _back,
               icon: const Icon(LucideIcons.arrowLeft, size: 18),
-              label: const Text('Back'),
+              label: Text(context.tr('Back')),
             ),
           ),
         Text('Create your account', style: text.headlineMedium),
@@ -234,7 +235,7 @@ class _SignupScreenState extends State<SignupScreen> {
         ),
         const SizedBox(height: 16),
         AppTextField(
-          label: 'Username',
+          label: context.tr('Username'),
           hint: 'username',
           controller: _username,
           username: true,

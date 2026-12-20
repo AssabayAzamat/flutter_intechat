@@ -27,4 +27,4 @@ const kEnableSkillProgress = false;
 const kEnableReceipts = true;
 
 /// Choice of interface language.
-const kEnableLanguages = false;
+const kEnableLanguages = true;

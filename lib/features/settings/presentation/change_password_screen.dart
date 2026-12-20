@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -179,7 +180,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               ),
               const SizedBox(height: 24),
               AppButton(
-                label: 'Update password',
+                label: context.tr('Update password'),
                 expand: true,
                 loading: _busy,
                 onPressed: passwordAcceptable(rules) ? _update : null,

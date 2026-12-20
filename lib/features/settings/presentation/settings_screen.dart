@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -42,25 +43,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
+  Future<void> _pickLanguage() async {
+    final notifier = context.read<LocaleNotifier>();
+    final current = Localizations.localeOf(context).languageCode;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final language in kLanguages)
+              ListTile(
+                title: Text(language.name),
+                trailing: language.code == current
+                    ? const Icon(LucideIcons.check)
+                    : null,
+                onTap: () => Navigator.pop(sheet, language.code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) await notifier.select(picked);
+  }
+
   Future<void> _signOut() async {
     final auth = context.read<AuthService>();
     final navigator = Navigator.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Sign out'),
+        title: Text(context.tr('Sign out')),
         content: const Text('Are you sure you want to sign out?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
             style: TextButton.styleFrom(
               foregroundColor: context.colors.dangerText,
             ),
-            child: const Text('Sign out'),
+            child: Text(context.tr('Sign out')),
           ),
         ],
       ),
@@ -89,7 +115,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Semantics(
                   header: true,
-                  child: Text('Me', style: text.headlineLarge),
+                  child: Text(context.tr('Me'), style: text.headlineLarge),
                 ),
                 const SizedBox(height: 16),
                 _profileCard(context),
@@ -147,13 +173,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       if (kEnableLanguages)
-                        _row(LucideIcons.languages, 'Language', onTap: () {}),
+                        _row(
+                          LucideIcons.languages,
+                          context.tr('Language'),
+                          trailing: kLanguages
+                              .firstWhere(
+                                (l) =>
+                                    l.code ==
+                                    Localizations.localeOf(
+                                      context,
+                                    ).languageCode,
+                                orElse: () => kLanguages.first,
+                              )
+                              .name,
+                          onTap: _pickLanguage,
+                        ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 AppButton(
-                  label: 'Sign out',
+                  label: context.tr('Sign out'),
                   kind: AppButtonKind.outline,
                   icon: LucideIcons.logOut,
                   expand: true,
@@ -246,7 +286,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             backgroundColor: AppColors.onInk,
                             foregroundColor: c.ink,
                           ),
-                          child: const Text('Edit profile'),
+                          child: Text(context.tr('Edit profile')),
                         ),
                         FilledButton(
                           onPressed: () =>
@@ -255,7 +295,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             backgroundColor: c.ink2,
                             foregroundColor: AppColors.onInk,
                           ),
-                          child: const Text('View public profile'),
+                          child: Text(context.tr('View public profile')),
                         ),
                       ],
                     ),

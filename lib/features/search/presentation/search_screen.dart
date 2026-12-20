@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'dart:async';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -194,7 +195,7 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text(context.tr('Cancel')),
             ),
           ],
         ),
@@ -329,7 +330,7 @@ class _SearchScreenState extends State<SearchScreen> {
         style: AppType.mono(12.5).copyWith(color: c.textMuted),
       ),
       trailing: AppButton(
-        label: 'Message',
+        label: context.tr('Message'),
         kind: AppButtonKind.soft,
         onPressed: () => _message(user),
       ),

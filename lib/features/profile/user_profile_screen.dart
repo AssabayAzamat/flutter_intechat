@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -107,7 +108,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
       padding: const EdgeInsets.all(8),
       child: AppIconButton(
         icon: LucideIcons.chevronLeft,
-        label: 'Back',
+        label: context.tr('Back'),
         onPressed: () => Navigator.pop(context),
       ),
     ),
@@ -183,7 +184,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                   const SizedBox(height: 20),
                   if (_mine)
                     AppButton(
-                      label: 'Edit profile',
+                      label: context.tr('Edit profile'),
                       icon: LucideIcons.pencil,
                       kind: AppButtonKind.outline,
                       expand: true,
@@ -196,7 +197,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     )
                   else
                     AppButton(
-                      label: 'Message',
+                      label: context.tr('Message'),
                       icon: LucideIcons.messageCircle,
                       expand: true,
                       loading: _opening,

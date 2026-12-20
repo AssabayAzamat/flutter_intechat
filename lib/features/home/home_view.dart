@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -214,7 +215,7 @@ class _HomeViewState extends State<HomeView> {
               ),
               AppIconButton(
                 icon: LucideIcons.search,
-                label: 'Search',
+                label: context.tr('Search'),
                 onPressed: actions.search,
               ),
               const SizedBox(width: 8),
@@ -236,7 +237,7 @@ class _HomeViewState extends State<HomeView> {
               ),
               const SizedBox(width: 8),
               AppChip(
-                label: 'Channels',
+                label: context.tr('Channels'),
                 selected: _channelsOnly,
                 onTap: () => setState(() => _channelsOnly = true),
               ),
@@ -516,7 +517,7 @@ class _HomeViewState extends State<HomeView> {
                     ),
                   ),
                   AppButton(
-                    label: 'Message',
+                    label: context.tr('Message'),
                     kind: AppButtonKind.soft,
                     onPressed: () => actions.message(person),
                   ),

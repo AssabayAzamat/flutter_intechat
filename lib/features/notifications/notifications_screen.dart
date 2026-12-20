@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -145,7 +146,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   children: [
                     AppIconButton(
                       icon: LucideIcons.chevronLeft,
-                      label: 'Back',
+                      label: context.tr('Back'),
                       filled: false,
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -153,14 +154,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     Expanded(
                       child: Semantics(
                         header: true,
-                        child: Text('Notifications', style: text.titleLarge),
+                        child: Text(
+                          context.tr('Notifications'),
+                          style: text.titleLarge,
+                        ),
                       ),
                     ),
                     TextButton(
                       onPressed: hasNew && !_marking
                           ? () => _markAll(unreadChats, unreadChannels)
                           : null,
-                      child: const Text('Mark all read'),
+                      child: Text(context.tr('Mark all read')),
                     ),
                   ],
                 ),

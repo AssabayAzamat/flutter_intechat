@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -333,7 +334,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
                   child: Row(
                     children: [
                       AppButton(
-                        label: 'Preview',
+                        label: context.tr('Preview'),
                         kind: AppButtonKind.soft,
                         onPressed: _preview,
                       ),

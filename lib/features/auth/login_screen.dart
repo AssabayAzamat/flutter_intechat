@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -110,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       ),
       AppButton(
-        label: 'Sign in',
+        label: context.tr('Sign in'),
         expand: true,
         loading: _busy,
         onPressed: _signIn,

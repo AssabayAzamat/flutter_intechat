@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -60,7 +61,7 @@ class _ConferenceListScreenState extends State<ConferenceListScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _host,
         icon: const Icon(LucideIcons.plus),
-        label: const Text('Host event'),
+        label: Text(context.tr('Host event')),
       ),
       body: SafeArea(
         bottom: false,
@@ -115,14 +116,14 @@ class _ConferenceListScreenState extends State<ConferenceListScreen> {
                   padding: const EdgeInsets.only(right: 8),
                   child: AppIconButton(
                     icon: LucideIcons.chevronLeft,
-                    label: 'Back',
+                    label: context.tr('Back'),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ),
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text('Events', style: text.headlineLarge),
+                  child: Text(context.tr('Events'), style: text.headlineLarge),
                 ),
               ),
               AppButton(
