@@ -38,9 +38,12 @@ class AppAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final tone = ink
-        ? avatarTones.last
-        : avatarTone(seed.isEmpty ? name : seed);
+    var tone = ink ? avatarTones.last : avatarTone(seed.isEmpty ? name : seed);
+    // Ink on the dark theme's ink-colored ground would vanish.
+    if (tone == avatarTones.last &&
+        Theme.of(context).brightness == Brightness.dark) {
+      tone = (background: c.ink2, foreground: tone.foreground);
+    }
     final radius = BorderRadius.circular(size * 0.32);
     final letters = initials(name);
     final ring = ringColor ?? c.surface;

@@ -131,13 +131,14 @@ class CountPill extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minWidth: 22),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: context.colors.primary,
         borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
+      // Shrink-wraps: an `alignment` here would stretch the pill to its parent.
       child: Text(
         count > 99 ? '99+' : '$count',
+        textAlign: TextAlign.center,
         style: AppType.body(
           11.5,
           weight: FontWeight.w700,

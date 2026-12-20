@@ -227,31 +227,41 @@ class _UiGalleryState extends State<UiGallery> {
         group: true,
       ),
       gap('Messages'),
-      const DateChip('Today'),
-      const MessageBubble(
-        mine: false,
-        sender: 'Timur B.',
-        time: '10:42',
-        text:
-            'Backoff with jitter, capped at 30 s:\n```\ndelay = min(30, 2^n)\n```',
-        reactions: '+1 · 6',
-      ),
-      const MessageBubble(
-        mine: true,
-        text: "Nice, I'll copy that into our outbox.",
-        time: '10:48',
-        read: true,
-      ),
-      const MessageBubble(
-        mine: false,
-        quote: (author: 'You', text: 'Is 19:00 ok?'),
-        text: "Perfect. I'll book a slot.",
-        time: '10:49',
-      ),
-      MessageComposer(
-        hint: 'Message #flutter',
-        onSendText: (_) async {},
-        onSendAttachment: (_) async {},
+      ColoredBox(
+        color: context.colors.surface,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            children: [
+              const DateChip('Today'),
+              const MessageBubble(
+                mine: false,
+                sender: 'Timur B.',
+                time: '10:42',
+                text:
+                    'Backoff with jitter, capped at 30 s:\n```\ndelay = min(30, 2^n)\n```',
+                reactions: '+1 · 6',
+              ),
+              const MessageBubble(
+                mine: true,
+                text: "Nice, I'll copy that into our outbox.",
+                time: '10:48',
+                read: true,
+              ),
+              const MessageBubble(
+                mine: false,
+                quote: (author: 'You', text: 'Is 19:00 ok?'),
+                text: "Perfect. I'll book a slot.",
+                time: '10:49',
+              ),
+              MessageComposer(
+                hint: 'Message #flutter',
+                onSendText: (_) async {},
+                onSendAttachment: (_) async {},
+              ),
+            ],
+          ),
+        ),
       ),
       gap('Cards, empty and progress'),
       const AppCard(

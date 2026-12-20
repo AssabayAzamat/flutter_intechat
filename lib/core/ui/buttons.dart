@@ -45,7 +45,11 @@ class AppButton extends StatelessWidget {
       backgroundColor: background,
       foregroundColor: foreground,
       disabledBackgroundColor: disabled ? c.primarySoftBorder : background,
-      disabledForegroundColor: disabled ? const Color(0xFF3A4A9E) : foreground,
+      disabledForegroundColor: disabled
+          ? (Theme.of(context).brightness == Brightness.dark
+                ? c.textMuted
+                : const Color(0xFF3A4A9E))
+          : foreground,
       side: border == null ? null : BorderSide(color: border),
       minimumSize: expand
           ? const Size(double.infinity, AppSize.button)

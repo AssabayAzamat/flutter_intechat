@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:it_hub/core/ui/chips.dart';
 import 'package:it_hub/core/ui/gallery.dart';
 import 'package:it_hub/core/ui/messages.dart';
 import 'package:it_hub/core/ui/tokens.dart';
@@ -40,6 +41,15 @@ void main() {
 
   test('an avatar tone is stable for a user', () {
     expect(avatarTone('uid-1'), avatarTone('uid-1'));
+  });
+
+  testWidgets('a count pill is only as wide as its number', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: Center(child: CountPill(15))),
+      ),
+    );
+    expect(tester.getSize(find.byType(CountPill)).width, lessThan(48));
   });
 
   // The narrowest phone with large text: nothing may overflow.
