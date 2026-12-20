@@ -183,7 +183,7 @@ class AuthService with ChangeNotifier {
           email: user.email ?? '',
           name: user.displayName ?? 'User',
           username: username,
-          bio: 'IT Hub member',
+          bio: 'InteChat member',
         ),
       );
     } catch (e) {

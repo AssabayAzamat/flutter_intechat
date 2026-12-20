@@ -1,6 +1,6 @@
 {
-    "name": "flutter_intechat",
-    "short_name": "flutter_intechat",
+    "name": "InteChat",
+    "short_name": "InteChat",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

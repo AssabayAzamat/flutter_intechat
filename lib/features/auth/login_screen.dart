@@ -130,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     Column(
                           children: [
                             Text(
-                              'IT Hub',
+                              'InteChat',
                               style: theme.textTheme.displayMedium?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Colors.white,
