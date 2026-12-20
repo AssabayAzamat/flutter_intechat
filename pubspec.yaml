@@ -58,6 +58,7 @@ dependencies:
   mime: ^2.1.0
   lucide_icons_flutter: ^4.0.5
   livekit_client: ^2.15.0
+  firebase_messaging: ^16.7.1
 
 
 dev_dependencies:

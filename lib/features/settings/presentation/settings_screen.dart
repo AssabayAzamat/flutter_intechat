@@ -22,6 +22,7 @@ import '../../notifications/notifications_screen.dart';
 import '../../profile/edit_profile_screen.dart';
 import '../../profile/user_profile_screen.dart';
 import '../../lounges/lounge_service.dart';
+import '../../reminders/reminder_service.dart';
 import '../../lounges/lounges_screen.dart';
 import 'change_password_screen.dart';
 
@@ -43,6 +44,50 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _open(Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  final _reminderService = ReminderService();
+  bool _reminders = false;
+  bool _remindersBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ReminderService.supported) {
+      _reminderService
+          .isEnabled(_me)
+          .then((on) {
+            if (mounted) setState(() => _reminders = on);
+          })
+          .catchError((Object _) {});
+    }
+  }
+
+  Future<void> _setReminders(bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _remindersBusy = true);
+    try {
+      if (on) {
+        final ok = await _reminderService.enable(_me);
+        if (!ok) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Allow notifications in the browser or phone settings',
+              ),
+            ),
+          );
+        }
+        if (mounted) setState(() => _reminders = ok);
+      } else {
+        await _reminderService.disable(_me);
+        if (mounted) setState(() => _reminders = false);
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not change: $e')));
+    } finally {
+      if (mounted) setState(() => _remindersBusy = false);
+    }
   }
 
   Future<void> _pickLanguage() async {
@@ -177,6 +222,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         'Change password',
                         onTap: () => _open(const ChangePasswordScreen()),
                       ),
+                      if (ReminderService.supported)
+                        SwitchListTile(
+                          value: _reminders,
+                          onChanged: _remindersBusy ? null : _setReminders,
+                          secondary: Icon(
+                            LucideIcons.bellRing,
+                            color: c.textMuted,
+                          ),
+                          title: Text(
+                            context.tr('Event reminders'),
+                            style: AppType.body(15, weight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            context.tr(
+                              '15 minutes before an event you starred',
+                            ),
+                          ),
+                        ),
                       SwitchListTile(
                         value: theme.isDark,
                         onChanged: (_) => theme.toggleTheme(),

@@ -2,6 +2,7 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
-    "livekit-server-sdk": "^2.21.0"
+    "livekit-server-sdk": "^2.21.0",
+    "firebase-admin": "^13.0.0"
   }
 }

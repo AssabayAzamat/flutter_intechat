@@ -28,6 +28,11 @@ service cloud.firestore {
             || ownsUsername(request.resource.data.username));
     }
 
+    // Devices that get push notifications; the document id is the token.
+    match /users/{userId}/fcmTokens/{token} {
+      allow read, write: if signedIn() && userId == me();
+    }
+
     // When the owner last opened each channel.
     match /users/{userId}/channelReads/{channelId} {
       allow read, write: if signedIn() && userId == me();

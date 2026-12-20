@@ -83,6 +83,9 @@ const _ru = {
   'is calling': 'звонит',
   'Accept': 'Принять',
   'Decline': 'Отклонить',
+  'Event reminders': 'Напоминания о событиях',
+  '15 minutes before an event you starred':
+      'За 15 минут до события с вашей звёздочкой',
 };
 
 const _kk = {
@@ -159,6 +162,9 @@ const _kk = {
   'is calling': 'қоңырау шалып жатыр',
   'Accept': 'Қабылдау',
   'Decline': 'Қабылдамау',
+  'Event reminders': 'Іс-шара туралы еске салу',
+  '15 minutes before an event you starred':
+      'Жұлдызша қойған іс-шараға 15 минут қалғанда',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

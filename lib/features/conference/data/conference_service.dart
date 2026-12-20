@@ -105,10 +105,9 @@ class ConferenceService {
   }
 
   Future<void> updateConference(CommunityConference conference) async {
-    await _firestore
-        .collection('community_conferences')
-        .doc(conference.id)
-        .update(conference.toMap());
+    await _firestore.collection('community_conferences').doc(conference.id)
+    // A moved event is reminded about again.
+    .update({...conference.toMap(), 'reminderSent': false});
   }
 
   Future<void> deleteConference(String conferenceId) async {
