@@ -1,3 +1,4 @@
+import '../../../core/widgets/avatar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   late AnimationController _dropdownController;
   late Animation<double> _dropdownAnimation;
 
+  late final _myChannels = ChannelService().getUserChannels(
+    FirebaseAuth.instance.currentUser!.uid,
+  );
+  late final _myEvents = ConferenceService().getUserInterestedUpcomingEvents(
+    FirebaseAuth.instance.currentUser!.uid,
+  );
   final _channelReads = ChannelService().readTimes(
     FirebaseAuth.instance.currentUser!.uid,
   );
@@ -125,14 +132,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                       shape: BoxShape.circle,
                       border: Border.all(color: primaryBlue, width: 2),
                     ),
-                    child: CircleAvatar(
-                      radius: 20,
-                      backgroundImage: _currentUser?.photoUrl.isNotEmpty == true
-                          ? NetworkImage(_currentUser!.photoUrl)
-                          : const NetworkImage(
-                                  'https://i.pravatar.cc/150?img=11',
-                                )
-                                as ImageProvider,
+                    child: Avatar(
+                      name: _currentUser?.name ?? '',
+                      photoUrl: _currentUser?.photoUrl ?? '',
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -249,9 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
                 // Real Channel Lists
                 StreamBuilder<List<Channel>>(
-                  stream: ChannelService().getUserChannels(
-                    FirebaseAuth.instance.currentUser?.uid ?? '',
-                  ),
+                  stream: _myChannels,
                   builder: (context, snapshot) {
                     if (snapshot.connectionState == ConnectionState.waiting) {
                       return const Padding(
@@ -360,9 +360,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
                 // Event Cards - Real Data
                 StreamBuilder<List<CommunityConference>>(
-                  stream: ConferenceService().getUserInterestedUpcomingEvents(
-                    FirebaseAuth.instance.currentUser?.uid ?? '',
-                  ),
+                  stream: _myEvents,
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return Padding(

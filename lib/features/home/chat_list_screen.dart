@@ -1,3 +1,4 @@
+import '../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../chat/models/chat_model.dart';
@@ -190,14 +191,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
             child: Row(
               children: [
                 // Avatar
-                CircleAvatar(
+                Avatar(
+                  name: chat.name,
+                  photoUrl: chat.avatarUrl,
                   radius: 24,
-                  backgroundImage: chat.avatarUrl.isNotEmpty
-                      ? NetworkImage(chat.avatarUrl)
-                      : null,
-                  child: chat.avatarUrl.isEmpty
-                      ? Text(chat.name[0].toUpperCase())
-                      : null,
+                  icon: chat.isGroup ? Icons.group : null,
                 ),
                 const SizedBox(width: 12),
                 // Chat info

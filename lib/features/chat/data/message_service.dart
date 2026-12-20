@@ -2,7 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/media/attachment.dart';
 import '../../../core/media/upload_service.dart';
+import '../../../core/users/user_cache.dart';
 import '../models/chat_model.dart';
+
+typedef ChatState = ({List<String>? participants, int unread});
 
 class MessageService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -62,17 +65,16 @@ class MessageService {
     required String chatId,
     String text = '',
     Attachment? attachment,
+    List<String>? participants,
   }) async {
     final currentUserId = _auth.currentUser!.uid;
     final chatRef = _firestore.collection('chats').doc(chatId);
 
-    final userData =
-        (await _firestore.collection('users').doc(currentUserId).get())
-            .data() ??
-        {};
-    final participants = List<String>.from(
-      (await chatRef.get()).data()?['participants'] ?? [],
-    );
+    final userData = await UserCache.instance.get(currentUserId) ?? {};
+    // An open chat already knows its members; otherwise read them.
+    final members =
+        participants ??
+        List<String>.from((await chatRef.get()).data()?['participants'] ?? []);
 
     final batch = _firestore.batch();
     batch.set(chatRef.collection('messages').doc(), {
@@ -87,44 +89,30 @@ class MessageService {
     batch.update(chatRef, {
       'lastMessage': messagePreview(text, attachment?.type),
       'lastMessageTime': FieldValue.serverTimestamp(),
-      for (final id in participants)
+      for (final id in members)
         if (id != currentUserId) 'unread.$id': FieldValue.increment(1),
     });
     await batch.commit();
   }
 
-  /// Unread messages waiting for the current user in one chat.
-  Stream<int> unreadStream(String chatId) {
+  /// Members of one chat and how many messages wait for the current user.
+  Stream<ChatState> chatStream(String chatId) {
     final currentUserId = _auth.currentUser!.uid;
-    return _firestore
-        .collection('chats')
-        .doc(chatId)
-        .snapshots()
-        .map(
-          (doc) => (doc.data()?['unread']?[currentUserId] as num? ?? 0).toInt(),
-        );
+    return _firestore.collection('chats').doc(chatId).snapshots().map((doc) {
+      final data = doc.data();
+      return (
+        participants: data == null
+            ? null
+            : List<String>.from(data['participants'] ?? []),
+        unread: (data?['unread']?[currentUserId] as num? ?? 0).toInt(),
+      );
+    });
   }
 
   Future<void> markRead(String chatId) async {
     await _firestore.collection('chats').doc(chatId).update({
       'unread.${_auth.currentUser!.uid}': 0,
     });
-  }
-
-  // Get messages stream for a chat
-  Stream<List<ChatMessage>> getMessagesStream(String chatId) {
-    return _firestore
-        .collection('chats')
-        .doc(chatId)
-        .collection('messages')
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = doc.data();
-            return ChatMessage.fromMap(data, doc.id);
-          }).toList();
-        });
   }
 
   // Get user's chats stream
@@ -170,17 +158,18 @@ class MessageService {
     Map<String, dynamic> participantsMap = {};
 
     // Add all selected participants
-    for (String userId in participantIds) {
-      final userDoc = await _firestore.collection('users').doc(userId).get();
-
-      if (userDoc.exists) {
-        final userData = userDoc.data()!;
-        participantsMap[userId] = {
-          'name': userData['name'] ?? 'Unknown',
-          'photoUrl': userData['photoUrl'] ?? '',
-          'username': userData['username'] ?? '',
-        };
-      }
+    final docs = await Future.wait([
+      for (final id in participantIds)
+        _firestore.collection('users').doc(id).get(),
+    ]);
+    for (final userDoc in docs) {
+      if (!userDoc.exists) continue;
+      final userData = userDoc.data()!;
+      participantsMap[userDoc.id] = {
+        'name': userData['name'] ?? 'Unknown',
+        'photoUrl': userData['photoUrl'] ?? '',
+        'username': userData['username'] ?? '',
+      };
     }
 
     // Add current user

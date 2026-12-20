@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/users/user_cache.dart';
+
 const _heartbeat = Duration(seconds: 60);
 
 /// A user counts as online while their heartbeat is fresh.
@@ -104,10 +106,6 @@ class PresenceText extends StatefulWidget {
 }
 
 class _PresenceTextState extends State<PresenceText> {
-  late final _user = FirebaseFirestore.instance
-      .collection('users')
-      .doc(widget.userId)
-      .snapshots();
   late final Timer _refresh;
 
   @override
@@ -128,10 +126,10 @@ class _PresenceTextState extends State<PresenceText> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: _user,
-      builder: (context, snapshot) {
-        final lastActive = snapshot.data?.data()?['lastActiveAt'] as Timestamp?;
+    return UserBuilder(
+      userId: widget.userId,
+      builder: (context, data) {
+        final lastActive = data?['lastActiveAt'] as Timestamp?;
         final label = presenceLabel(lastActive?.toDate(), DateTime.now());
         return Text(
           label,

@@ -1,3 +1,4 @@
+import '../../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
 import '../../auth/data/auth_service.dart';
 import '../../auth/username.dart';
@@ -403,16 +404,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           child: CircleAvatar(
                             radius: 60,
-                            backgroundImage:
+                            backgroundColor: const Color(0xFF1A2332),
+                            foregroundImage:
                                 _currentUser?.photoUrl.isNotEmpty == true
-                                ? NetworkImage(_currentUser!.photoUrl)
-                                : const NetworkImage(
-                                        'https://i.pravatar.cc/150?img=11',
-                                      )
-                                      as ImageProvider,
+                                ? cachedImage(_currentUser!.photoUrl)
+                                : null,
                             child: _isUploadingPhoto
                                 ? const CircularProgressIndicator()
-                                : null,
+                                : Text(
+                                    initials(_currentUser?.name ?? ''),
+                                    style: const TextStyle(fontSize: 36),
+                                  ),
                           ),
                         ),
                         // Camera Icon Badge

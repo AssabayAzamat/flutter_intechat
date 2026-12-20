@@ -6,7 +6,10 @@ import '../../core/media/attachment_view.dart';
 import '../../core/media/upload_service.dart';
 import '../../core/widgets/message_composer.dart';
 import '../presence/presence.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import '../../core/data/message_pager.dart';
+import '../../core/users/user_cache.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/message_list.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'group_info_screen.dart';
 import 'models/chat_model.dart';
@@ -36,16 +39,23 @@ class _ChatScreenState extends State<ChatScreen> {
   final MessageService _messageService = MessageService();
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
   late final bool _isGroup = widget.otherUserId.isEmpty;
-  late final Stream<List<ChatMessage>> _messages = _messageService
-      .getMessagesStream(widget.chatId);
-  late final StreamSubscription<int> _unread;
+  late final MessagePager _pager = MessagePager(
+    FirebaseFirestore.instance
+        .collection('chats')
+        .doc(widget.chatId)
+        .collection('messages'),
+  );
+  late final StreamSubscription<ChatState> _chat;
+  List<String>? _participants;
 
   @override
   void initState() {
     super.initState();
-    // Clear the counter while this chat is the screen being looked at.
-    _unread = _messageService.unreadStream(widget.chatId).listen((count) {
-      if (count > 0 &&
+    _pager.start();
+    _chat = _messageService.chatStream(widget.chatId).listen((chat) {
+      _participants = chat.participants;
+      // Clear the counter while this chat is the screen being looked at.
+      if (chat.unread > 0 &&
           mounted &&
           (ModalRoute.of(context)?.isCurrent ?? false)) {
         _messageService.markRead(widget.chatId);
@@ -55,12 +65,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
-    _unread.cancel();
+    _chat.cancel();
+    _pager.dispose();
     super.dispose();
   }
 
-  Future<void> _sendText(String text) =>
-      _messageService.sendMessage(chatId: widget.chatId, text: text);
+  Future<void> _sendText(String text) => _messageService.sendMessage(
+    chatId: widget.chatId,
+    text: text,
+    participants: _participants,
+  );
 
   Future<void> _sendAttachment(PickedAttachment file) async {
     final attachment = await UploadService.upload(
@@ -70,8 +84,35 @@ class _ChatScreenState extends State<ChatScreen> {
     await _messageService.sendMessage(
       chatId: widget.chatId,
       attachment: attachment,
+      participants: _participants,
     );
   }
+
+  void _openProfile(String userId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => UserProfileScreen(userId: userId)),
+    );
+  }
+
+  Widget _emptyState() => Center(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.chat_bubble_outline, size: 64, color: Colors.grey[600]),
+        const SizedBox(height: 16),
+        Text(
+          'No messages yet',
+          style: TextStyle(color: Colors.grey[400], fontSize: 16),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Send a message to start the conversation',
+          style: TextStyle(color: Colors.grey[600], fontSize: 14),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -90,20 +131,16 @@ class _ChatScreenState extends State<ChatScreen> {
         title: Row(
           children: [
             if (_isGroup)
-              CircleAvatar(
-                radius: 20,
-                backgroundImage: widget.otherUserPhotoUrl.isNotEmpty
-                    ? NetworkImage(widget.otherUserPhotoUrl)
-                    : null,
-                child: widget.otherUserPhotoUrl.isEmpty
-                    ? const Icon(Icons.group, size: 20)
-                    : null,
+              Avatar(
+                name: widget.otherUserName,
+                photoUrl: widget.otherUserPhotoUrl,
+                icon: Icons.group,
               )
             else
-              _UserAvatar(
+              LiveAvatar(
                 userId: widget.otherUserId,
-                fallbackUrl: widget.otherUserPhotoUrl,
-                radius: 20,
+                name: widget.otherUserName,
+                photoUrl: widget.otherUserPhotoUrl,
               ),
             const SizedBox(width: 12),
             Expanded(
@@ -160,186 +197,99 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
-          // Messages list with StreamBuilder
           Expanded(
-            child: StreamBuilder<List<ChatMessage>>(
-              stream: _messages,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
+            child: MessageList(
+              pager: _pager,
+              currentUserId: _currentUserId,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              empty: _emptyState(),
+              itemBuilder: (context, doc) {
+                final msg = ChatMessage.fromMap(doc.data(), doc.id);
+                final isMe = msg.senderId == _currentUserId;
 
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF2196F3)),
-                  );
-                }
-
-                final messages = snapshot.data ?? [];
-
-                if (messages.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.chat_bubble_outline,
-                          size: 64,
-                          color: Colors.grey[600],
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
+                    mainAxisAlignment: isMe
+                        ? MainAxisAlignment.end
+                        : MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (!isMe) ...[
+                        LiveAvatar(
+                          userId: msg.senderId,
+                          name: msg.senderName,
+                          photoUrl: msg.senderPhoto,
+                          radius: 14,
+                          onTap: () => _openProfile(msg.senderId),
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No messages yet',
-                          style: TextStyle(
-                            color: Colors.grey[400],
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Send a message to start the conversation',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                          ),
-                        ),
+                        const SizedBox(width: 8),
                       ],
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  reverse: true, // Show newest at bottom
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 20,
-                  ),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    final msg = messages[index];
-                    final isMe = msg.senderId == _currentUserId;
-
-                    return Padding(
-                          padding: const EdgeInsets.only(bottom: 16),
-                          child: Row(
-                            mainAxisAlignment: isMe
-                                ? MainAxisAlignment.end
-                                : MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isMe
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(20),
+                              topRight: const Radius.circular(20),
+                              bottomLeft: isMe
+                                  ? const Radius.circular(20)
+                                  : const Radius.circular(4),
+                              bottomRight: isMe
+                                  ? const Radius.circular(4)
+                                  : const Radius.circular(20),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (!isMe) ...[
-                                CircleAvatar(
-                                  radius: 14,
-                                  child: _UserAvatar(
+                              if (_isGroup && !isMe)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: UserBuilder(
                                     userId: msg.senderId,
-                                    fallbackUrl: msg.senderPhoto.isNotEmpty
-                                        ? msg.senderPhoto
-                                        : (widget
-                                                      .otherUserPhotoUrl
-                                                      .isNotEmpty &&
-                                                  !_isGroup
-                                              ? widget.otherUserPhotoUrl
-                                              : ''),
-                                    radius: 14,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 14,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isMe
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(
-                                            context,
-                                          ).colorScheme.surfaceContainerHighest,
-                                    borderRadius: BorderRadius.only(
-                                      topLeft: const Radius.circular(20),
-                                      topRight: const Radius.circular(20),
-                                      bottomLeft: isMe
-                                          ? const Radius.circular(20)
-                                          : const Radius.circular(4),
-                                      bottomRight: isMe
-                                          ? const Radius.circular(4)
-                                          : const Radius.circular(20),
+                                    builder: (context, data) => Text(
+                                      data?['name'] ?? msg.senderName,
+                                      style: TextStyle(
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (_isGroup && !isMe)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 4,
-                                          ),
-                                          child:
-                                              StreamBuilder<DocumentSnapshot>(
-                                                stream: FirebaseFirestore
-                                                    .instance
-                                                    .collection('users')
-                                                    .doc(msg.senderId)
-                                                    .snapshots(),
-                                                builder: (context, snapshot) {
-                                                  final data =
-                                                      snapshot.data?.data()
-                                                          as Map<
-                                                            String,
-                                                            dynamic
-                                                          >?;
-                                                  final name =
-                                                      data?['name'] ??
-                                                      msg.senderName ??
-                                                      'Unknown';
-                                                  return Text(
-                                                    name,
-                                                    style: TextStyle(
-                                                      color: Theme.of(
-                                                        context,
-                                                      ).colorScheme.primary,
-                                                      fontSize: 12,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  );
-                                                },
-                                              ),
-                                        ),
-                                      if (msg.attachment != null)
-                                        AttachmentView(
-                                          attachment: msg.attachment!,
-                                        ),
-                                      if (msg.text.isNotEmpty)
-                                        Text(
-                                          msg.text,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodyLarge
-                                              ?.copyWith(
-                                                color: isMe
-                                                    ? Theme.of(
-                                                        context,
-                                                      ).colorScheme.onPrimary
-                                                    : Theme.of(context)
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                              ),
-                                        ),
-                                    ],
-                                  ),
                                 ),
-                              ),
+                              if (msg.attachment != null)
+                                AttachmentView(attachment: msg.attachment!),
+                              if (msg.text.isNotEmpty)
+                                Text(
+                                  msg.text,
+                                  style: Theme.of(context).textTheme.bodyLarge
+                                      ?.copyWith(
+                                        color: isMe
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.onPrimary
+                                            : Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
                             ],
                           ),
-                        )
-                        .animate()
-                        .fadeIn(duration: 300.ms)
-                        .slideY(begin: 0.1, end: 0);
-                  },
+                        ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -351,71 +301,6 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _UserAvatar extends StatelessWidget {
-  final String userId;
-  final String fallbackUrl;
-  final double radius;
-
-  const _UserAvatar({
-    required this.userId,
-    required this.fallbackUrl,
-    this.radius = 20,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (userId.isEmpty) {
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: fallbackUrl.isNotEmpty
-            ? NetworkImage(fallbackUrl)
-            : const NetworkImage('https://i.pravatar.cc/150?img=default')
-                  as ImageProvider,
-      );
-    }
-
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data() as Map<String, dynamic>?;
-        final photoUrl = data?['photoUrl'] as String?;
-        final name = data?['name'] as String? ?? 'User';
-
-        final effectiveUrl = (photoUrl != null && photoUrl.isNotEmpty)
-            ? photoUrl
-            : fallbackUrl;
-
-        return InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => UserProfileScreen(
-                  userId: userId,
-                  userName: name,
-                  photoUrl: effectiveUrl,
-                ),
-              ),
-            );
-          },
-          child: CircleAvatar(
-            radius: radius,
-            backgroundImage: effectiveUrl.isNotEmpty
-                ? NetworkImage(effectiveUrl)
-                : NetworkImage(
-                        'https://i.pravatar.cc/150?img=${name.hashCode % 70}',
-                      )
-                      as ImageProvider,
-          ),
-        );
-      },
     );
   }
 }

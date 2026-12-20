@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../../../core/media/attachment.dart';
+import '../../../core/users/user_cache.dart';
 import '../models/user_model.dart';
 import '../username.dart';
 
@@ -14,7 +15,11 @@ class AuthService with ChangeNotifier {
   // Get current user
   User? get currentUser => _auth.currentUser;
 
-  late final Stream<User?> authChanges = _auth.authStateChanges();
+  late final Stream<User?> authChanges = _auth.authStateChanges().map((user) {
+    // Every way of signing out ends up here.
+    if (user == null) UserCache.instance.clear();
+    return user;
+  });
 
   bool _isProvisioning = false;
   bool get isProvisioning => _isProvisioning;

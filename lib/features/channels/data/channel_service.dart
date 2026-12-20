@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/media/attachment.dart';
+import '../../../core/users/user_cache.dart';
 import '../models/channel_model.dart';
 
 class ChannelService {
@@ -162,8 +163,7 @@ class ChannelService {
     Attachment? attachment,
   }) async {
     final userId = FirebaseAuth.instance.currentUser!.uid;
-    final user = (await _firestore.collection('users').doc(userId).get())
-        .data();
+    final user = await UserCache.instance.get(userId);
     final channel = _firestore.collection(_channelsCollection).doc(channelId);
 
     final batch = _firestore.batch();

@@ -1,5 +1,6 @@
+import '../../core/widgets/avatar.dart';
+import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'data/message_service.dart';
 import 'chat_screen.dart'; // Import for navigation
 
@@ -28,28 +29,20 @@ class UserProfileScreen extends StatelessWidget {
         ),
       ),
       extendBodyBehindAppBar: true,
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: UserBuilder(
+        userId: userId,
+        builder: (context, data) {
+          if (data == null) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF2196F3)),
             );
           }
 
-          final data = snapshot.data?.data() as Map<String, dynamic>?;
-          final name = data?['name'] ?? userName ?? 'Unknown';
-          final username = data?['username'] ?? '';
-          final bio = data?['bio'] ?? 'No bio yet';
-          final photo = data?['photoUrl'] ?? photoUrl ?? '';
-          final email = data?['email'] ?? '';
+          final name = data['name'] ?? userName ?? 'Unknown';
+          final username = data['username'] ?? '';
+          final bio = data['bio'] ?? 'No bio yet';
+          final photo = data['photoUrl'] ?? photoUrl ?? '';
+          final email = data['email'] ?? '';
 
           return SingleChildScrollView(
             child: Column(
@@ -69,23 +62,7 @@ class UserProfileScreen extends StatelessWidget {
                     children: [
                       Hero(
                         tag: 'avatar_$userId',
-                        child: CircleAvatar(
-                          radius: 70,
-                          backgroundColor: const Color(0xFF2C3E50),
-                          backgroundImage: photo.isNotEmpty
-                              ? NetworkImage(photo)
-                              : null,
-                          child: photo.isEmpty
-                              ? Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: const TextStyle(
-                                    fontSize: 60,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
-                        ),
+                        child: Avatar(name: name, photoUrl: photo, radius: 70),
                       ),
                       const SizedBox(height: 24),
                       Text(

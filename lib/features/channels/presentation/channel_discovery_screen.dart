@@ -4,8 +4,15 @@ import '../models/channel_model.dart';
 import '../data/channel_service.dart';
 import 'channel_chat_screen.dart';
 
-class ChannelDiscoveryScreen extends StatelessWidget {
+class ChannelDiscoveryScreen extends StatefulWidget {
   const ChannelDiscoveryScreen({super.key});
+
+  @override
+  State<ChannelDiscoveryScreen> createState() => _ChannelDiscoveryScreenState();
+}
+
+class _ChannelDiscoveryScreenState extends State<ChannelDiscoveryScreen> {
+  final _channels = ChannelService().getAllChannels();
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +26,7 @@ class ChannelDiscoveryScreen extends StatelessWidget {
         elevation: 0,
       ),
       body: StreamBuilder<List<Channel>>(
-        stream: ChannelService().getAllChannels(),
+        stream: _channels,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
