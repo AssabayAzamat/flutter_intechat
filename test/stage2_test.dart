@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:it_hub/core/media/attachment.dart';
 import 'package:it_hub/core/widgets/message_composer.dart';
 import 'package:it_hub/features/ai_advisor/data/recommendation.dart';
@@ -79,12 +80,12 @@ void main() {
         ),
       ),
     );
-    expect(find.byIcon(Icons.mic), findsOneWidget);
+    expect(find.byIcon(LucideIcons.mic), findsOneWidget);
     await tester.enterText(find.byType(TextField), ' hello ');
     await tester.pump();
     await tester.tap(find.byTooltip('Send'));
     await tester.pump();
     expect(sent, ['hello']);
-    expect(find.byIcon(Icons.mic), findsOneWidget);
+    expect(find.byIcon(LucideIcons.mic), findsOneWidget);
   });
 }
