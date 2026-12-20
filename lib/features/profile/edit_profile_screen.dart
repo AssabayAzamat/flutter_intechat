@@ -1,12 +1,21 @@
-import '../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
-import '../auth/data/auth_service.dart';
-import '../auth/username.dart';
-import '../../core/media/pickers.dart';
-import '../auth/models/user_model.dart';
-import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/media/pickers.dart';
+import '../../core/ui/avatar.dart';
+import '../../core/ui/buttons.dart';
+import '../../core/ui/fields.dart';
+import '../../core/ui/tokens.dart';
+import '../auth/data/auth_service.dart';
+import '../auth/models/user_model.dart';
+import '../auth/password_strength.dart';
+import '../auth/username.dart';
+
+const kBioLimit = 160;
+
+/// Edit the name, username, bio and photo.
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -16,551 +25,237 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _usernameController = TextEditingController();
-  final _bioController = TextEditingController();
-  final _currentPasswordController = TextEditingController();
-  final _newPasswordController = TextEditingController();
+  final _name = TextEditingController();
+  final _username = TextEditingController();
+  final _bio = TextEditingController();
 
-  bool _obscureCurrentPassword = true;
-  bool _obscureNewPassword = true;
-  bool _isLoading = false;
-  bool _isUploadingPhoto = false;
-
-  UserModel? _currentUser;
-  DateTime? _lastUpdated;
+  UserModel? _user;
+  bool _saving = false;
+  bool _uploading = false;
 
   @override
   void initState() {
     super.initState();
-    _loadUserData();
+    _load();
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _usernameController.dispose();
-    _bioController.dispose();
-    _currentPasswordController.dispose();
-    _newPasswordController.dispose();
+    _name.dispose();
+    _username.dispose();
+    _bio.dispose();
     super.dispose();
   }
 
-  Future<void> _loadUserData() async {
-    final authService = Provider.of<AuthService>(context, listen: false);
-    final user = await authService.getUserDetails();
-    if (user != null && mounted) {
+  Future<void> _load() async {
+    try {
+      final user = await context.read<AuthService>().getUserDetails();
+      if (user == null || !mounted) return;
       setState(() {
-        _currentUser = user;
-        _nameController.text = user.name;
-        _usernameController.text = user.username;
-        _bioController.text = user.bio;
+        _user = user;
+        _name.text = user.name;
+        _username.text = user.username;
+        _bio.text = user.bio;
       });
+    } catch (e) {
+      _say('Could not load your profile: $e');
     }
   }
 
-  Future<void> _pickAndUploadImage() async {
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _changePhoto() async {
     final image = await pickImage(ImageSource.gallery, maxSide: 1024);
     if (image == null || !mounted) return;
-
-    setState(() => _isUploadingPhoto = true);
-
+    final auth = context.read<AuthService>();
+    setState(() => _uploading = true);
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      final photoUrl = await authService.uploadProfilePhoto(image);
-
-      if (mounted) {
-        setState(() {
-          _currentUser = UserModel(
-            id: _currentUser!.id,
-            email: _currentUser!.email,
-            name: _currentUser!.name,
-            username: _currentUser!.username,
-            bio: _currentUser!.bio,
-            photoUrl: photoUrl,
-            techStack: _currentUser!.techStack,
-            createdAt: _currentUser!.createdAt,
-            lastSeen: _currentUser!.lastSeen,
-          );
-          _isUploadingPhoto = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile photo updated!'),
-            backgroundColor: Colors.green,
-          ),
+      final url = await auth.uploadProfilePhoto(image);
+      if (!mounted) return;
+      final user = _user!;
+      setState(() {
+        _user = UserModel(
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          username: user.username,
+          bio: user.bio,
+          photoUrl: url,
+          techStack: user.techStack,
+          createdAt: user.createdAt,
+          lastSeen: user.lastSeen,
         );
-      }
+      });
+      _say('Profile photo updated');
     } catch (e) {
-      if (mounted) {
-        setState(() => _isUploadingPhoto = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error uploading photo: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      _say('Error uploading photo: ${authMessage(e)}');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
-  Future<void> _saveProfile() async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() => _isLoading = true);
-
+    final auth = context.read<AuthService>();
+    final navigator = Navigator.of(context);
+    setState(() => _saving = true);
     try {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      final newUsername = _usernameController.text.trim().toLowerCase();
-
-      // Check if username has changed and validate uniqueness
-      if (_currentUser != null && newUsername != _currentUser!.username) {
-        final isAvailable = await authService.checkUsernameAvailable(
-          newUsername,
-        );
-        if (!isAvailable) {
-          if (mounted) {
-            setState(() => _isLoading = false);
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Username is already taken. Please choose another.',
-                ),
-                backgroundColor: Colors.red,
-              ),
-            );
-          }
-          return;
-        }
-      }
-
-      // Update profile info
-      await authService.updateProfile(
-        name: _nameController.text.trim(),
-        bio: _bioController.text.trim(),
-        username: newUsername,
+      await auth.updateProfile(
+        name: _name.text.trim(),
+        bio: _bio.text.trim(),
+        username: normalizeUsername(_username.text),
       );
-
-      // Update password if provided
-      if (_currentPasswordController.text.isNotEmpty &&
-          _newPasswordController.text.isNotEmpty) {
-        await authService.updatePassword(
-          currentPassword: _currentPasswordController.text,
-          newPassword: _newPasswordController.text,
-        );
-      }
-
-      if (mounted) {
-        setState(() {
-          _lastUpdated = DateTime.now();
-          _isLoading = false;
-          _currentPasswordController.clear();
-          _newPasswordController.clear();
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Profile updated successfully!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      navigator.pop();
+      _say('Profile updated');
     } catch (e) {
-      if (mounted) {
-        setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: ${e.toString()}'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      // A taken username is reported by the update itself.
+      _say('Error: ${authMessage(e)}');
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final user = _user;
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0A1929),
+      backgroundColor: c.surface,
       appBar: AppBar(
-        title: const Text('Edit Profile'),
-        backgroundColor: const Color(0xFF0A1929),
-        elevation: 0,
+        automaticallyImplyLeading: false,
+        leadingWidth: 96,
+        leading: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ),
+        centerTitle: true,
+        title: Text('Edit profile', style: text.titleLarge),
+        actions: [
+          TextButton(
+            onPressed: _saving || user == null ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save'),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Avatar Section - CENTER
-              Center(
-                child: Column(
+      body: user == null
+          ? const Center(child: CircularProgressIndicator())
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: ListView(
+                  padding: const EdgeInsets.all(20),
                   children: [
-                    Stack(
-                      children: [
-                        // Avatar
-                        Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: const Color(0xFF2196F3),
-                              width: 3,
-                            ),
-                          ),
-                          child: CircleAvatar(
-                            radius: 60,
-                            backgroundColor: const Color(0xFF1A2332),
-                            foregroundImage:
-                                _currentUser?.photoUrl.isNotEmpty == true
-                                ? cachedImage(_currentUser!.photoUrl)
-                                : null,
-                            child: _isUploadingPhoto
-                                ? const CircularProgressIndicator()
-                                : Text(
-                                    initials(_currentUser?.name ?? ''),
-                                    style: const TextStyle(fontSize: 36),
-                                  ),
-                          ),
-                        ),
-                        // Camera Icon Badge
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: GestureDetector(
-                            onTap: _isUploadingPhoto
-                                ? null
-                                : _pickAndUploadImage,
-                            child: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF2196F3),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.camera_alt,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    Center(child: _photo(context, user)),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Update Photo',
-                      style: TextStyle(
-                        color: Color(0xFF2196F3),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                    Center(
+                      child: AppButton(
+                        label: 'Change photo',
+                        kind: AppButtonKind.soft,
+                        loading: _uploading,
+                        onPressed: _changePhoto,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'JPG or PNG. Max 5MB',
-                      style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                    const SizedBox(height: 24),
+                    Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          AppTextField(
+                            label: 'Display name',
+                            controller: _name,
+                            icon: LucideIcons.user,
+                            validator: (v) => (v ?? '').trim().isEmpty
+                                ? 'Please enter your name'
+                                : null,
+                          ),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            label: 'Username',
+                            hint: 'john_doe',
+                            controller: _username,
+                            username: true,
+                            validator: validateUsername,
+                          ),
+                          const SizedBox(height: 16),
+                          AppTextField(
+                            label: 'Bio',
+                            controller: _bio,
+                            maxLines: 4,
+                            maxLength: kBioLimit,
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
+            ),
+    );
+  }
 
-              const SizedBox(height: 32),
-
-              // PERSONAL INFO Section
-              Text(
-                'PERSONAL INFO',
-                style: TextStyle(
-                  color: Colors.grey[400],
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Display Name
-              TextFormField(
-                controller: _nameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Display Name',
-                  labelStyle: TextStyle(color: Colors.grey[400]),
-                  prefixIcon: const Icon(
-                    Icons.person_outline,
-                    color: Color(0xFF2196F3),
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF1A2332),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[800]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2196F3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter your name';
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Username (@username)
-              TextFormField(
-                controller: _usernameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Username',
-                  hintText: 'Enter username (e.g., john_doe)',
-                  hintStyle: TextStyle(color: Colors.grey[600]),
-                  labelStyle: TextStyle(color: Colors.grey[400]),
-                  prefixIcon: const Icon(
-                    Icons.alternate_email,
-                    color: Color(0xFF2196F3),
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF1A2332),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[800]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2196F3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                validator: validateUsername,
-              ),
-
-              const SizedBox(height: 16),
-
-              // Bio
-              TextFormField(
-                controller: _bioController,
-                maxLines: 4,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Bio',
-                  labelStyle: TextStyle(color: Colors.grey[400]),
-                  alignLabelWithHint: true,
-                  prefixIcon: const Padding(
-                    padding: EdgeInsets.only(bottom: 60),
-                    child: Icon(
-                      Icons.description_outlined,
-                      color: Color(0xFF2196F3),
-                    ),
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF1A2332),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[800]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2196F3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 32),
-
-              // SECURITY Section
-              Text(
-                'SECURITY',
-                style: TextStyle(
-                  color: Colors.grey[400],
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Current Password
-              TextFormField(
-                controller: _currentPasswordController,
-                obscureText: _obscureCurrentPassword,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Current Password (optional)',
-                  labelStyle: TextStyle(color: Colors.grey[400]),
-                  prefixIcon: const Icon(
-                    Icons.lock_outline,
-                    color: Color(0xFF2196F3),
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureCurrentPassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: Colors.grey[400],
-                    ),
-                    onPressed: () {
-                      setState(
-                        () =>
-                            _obscureCurrentPassword = !_obscureCurrentPassword,
-                      );
-                    },
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF1A2332),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[800]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2196F3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // New Password
-              TextFormField(
-                controller: _newPasswordController,
-                obscureText: _obscureNewPassword,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'New Password (min 8 characters)',
-                  labelStyle: TextStyle(color: Colors.grey[400]),
-                  prefixIcon: const Icon(
-                    Icons.lock_outline,
-                    color: Color(0xFF2196F3),
-                  ),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureNewPassword
-                          ? Icons.visibility_off
-                          : Icons.visibility,
-                      color: Colors.grey[400],
-                    ),
-                    onPressed: () {
-                      setState(
-                        () => _obscureNewPassword = !_obscureNewPassword,
-                      );
-                    },
-                  ),
-                  filled: true,
-                  fillColor: const Color(0xFF1A2332),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey[800]!),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(
-                      color: Color(0xFF2196F3),
-                      width: 2,
-                    ),
-                  ),
-                ),
-                validator: (value) {
-                  // Only validate if either password field has content
-                  if (_currentPasswordController.text.isNotEmpty ||
-                      value != null && value.isNotEmpty) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter new password';
-                    }
-                    if (value.length < 8) {
-                      return 'Password must be at least 8 characters';
-                    }
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 32),
-
-              // Save Changes Button
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: _isLoading ? null : _saveProfile,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196F3),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 24,
-                          width: 24,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : const Text(
-                          'Save Changes',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-              ),
-
-              // Last updated timestamp
-              if (_lastUpdated != null) ...[
-                const SizedBox(height: 16),
-                Center(
-                  child: Text(
-                    'Last updated: ${_lastUpdated!.hour}:${_lastUpdated!.minute.toString().padLeft(2, '0')}',
-                    style: TextStyle(color: Colors.grey[500], fontSize: 12),
-                  ),
-                ),
-              ],
-
-              const SizedBox(height: 24),
-            ],
+  Widget _photo(BuildContext context, UserModel user) {
+    final c = context.colors;
+    return SizedBox.square(
+      dimension: 104,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: AppAvatar(
+              name: user.name,
+              seed: user.id,
+              photoUrl: user.photoUrl,
+              size: 104,
+            ),
           ),
-        ),
+          if (_uploading)
+            const Positioned.fill(
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          Positioned(
+            right: -4,
+            bottom: -4,
+            child: Semantics(
+              button: true,
+              label: 'Change photo',
+              child: InkWell(
+                onTap: _uploading ? null : _changePhoto,
+                customBorder: const CircleBorder(),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: c.primary,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: c.surface, width: 3),
+                  ),
+                  child: const Icon(
+                    LucideIcons.camera,
+                    size: 17,
+                    color: AppColors.onFill,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,5 +1,5 @@
 name: it_hub
-description: "IT Hub - AI-Powered Tech Learning & Networking Platform"
+description: "InteChat - developer community: chat, channels, events"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -54,6 +54,7 @@ dependencies:
   audioplayers: ^6.7.1
   path_provider: ^2.1.6
   mime: ^2.1.0
+  lucide_icons_flutter: ^4.0.5
 
 
 dev_dependencies:

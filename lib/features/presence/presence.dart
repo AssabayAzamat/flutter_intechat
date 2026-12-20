@@ -3,12 +3,18 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/ui/tokens.dart';
+import '../../core/ui/type.dart';
 import '../../core/users/user_cache.dart';
 import 'presence_service.dart';
 
 const _heartbeat = Duration(seconds: 60);
 
 /// A user counts as online while their heartbeat is fresh.
+bool isOnline(Object? lastActiveAt, DateTime now) =>
+    lastActiveAt is Timestamp &&
+    presenceLabel(lastActiveAt.toDate(), now) == 'Online';
+
 String presenceLabel(DateTime? lastActive, DateTime now) {
   if (lastActive == null) return 'Offline';
   final idle = now.difference(lastActive);
@@ -104,13 +110,28 @@ class _PresenceTextState extends State<PresenceText> {
       builder: (context, data) {
         final lastActive = data?['lastActiveAt'] as Timestamp?;
         final label = presenceLabel(lastActive?.toDate(), DateTime.now());
-        return Text(
-          label,
-          style: TextStyle(
-            fontSize: 11,
-            color: label == 'Online' ? Colors.green : Colors.grey,
-            fontWeight: FontWeight.w600,
-          ),
+        final online = label == 'Online';
+        final c = context.colors;
+        final color = online ? c.successText : c.textMuted;
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (online) ...[
+              Icon(Icons.circle, size: 8, color: c.success),
+              const SizedBox(width: 5),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppType.body(
+                  12.5,
+                  weight: FontWeight.w600,
+                ).copyWith(color: color),
+              ),
+            ),
+          ],
         );
       },
     );

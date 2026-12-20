@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+
+import '../../core/ui/brand.dart';
+import '../../core/ui/buttons.dart';
+import '../../core/ui/chips.dart';
+import '../../core/ui/fields.dart';
+import '../../core/ui/tokens.dart';
+import '../../core/ui/type.dart';
 import 'data/auth_service.dart';
+import 'password_strength.dart';
 import 'username.dart';
+import 'widgets/auth_layout.dart';
 
 class SignupScreen extends StatefulWidget {
   const SignupScreen({super.key});
@@ -12,19 +21,7 @@ class SignupScreen extends StatefulWidget {
 }
 
 class _SignupScreenState extends State<SignupScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _usernameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _bioController = TextEditingController();
-
-  String _selectedTechStack = 'Full Stack';
-  bool _acceptedTerms = false;
-  bool _isLoading = false;
-  bool _obscurePassword = true;
-
-  final List<String> _techStacks = [
+  static const _specializations = [
     'Frontend',
     'Backend',
     'Mobile',
@@ -33,457 +30,356 @@ class _SignupScreenState extends State<SignupScreen> {
     'Full Stack',
   ];
 
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _username = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _bio = TextEditingController();
+
+  var _step = 0;
+  var _specialization = 'Full Stack';
+  var _acceptedTerms = false;
+  var _busy = false;
+
   @override
   void dispose() {
-    _nameController.dispose();
-    _usernameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    _bioController.dispose();
+    for (final controller in [_name, _username, _email, _password, _bio]) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  Future<void> _handleSignup() async {
-    if (!_acceptedTerms) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please accept the Terms of Service')),
-      );
-      return;
-    }
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      try {
-        await context.read<AuthService>().signUp(
-          email: _emailController.text.trim(),
-          password: _passwordController.text.trim(),
-          name: _nameController.text.trim(),
-          username: _usernameController.text.trim(),
-          bio: '$_selectedTechStack Developer | ${_bioController.text.trim()}',
-        );
-        if (mounted) {
-          Navigator.popUntil(context, (route) => route.isFirst);
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text('Error: ${e.toString()}')));
-        }
-      } finally {
-        if (mounted) setState(() => _isLoading = false);
-      }
+  void _next() {
+    if (!_formKey.currentState!.validate()) return;
+    if (!_acceptedTerms) {
+      return _say('Please accept the Terms of Service');
+    }
+    setState(() => _step = 1);
+  }
+
+  Future<void> _create() async {
+    setState(() => _busy = true);
+    try {
+      await context.read<AuthService>().signUp(
+        email: _email.text.trim(),
+        password: _password.text.trim(),
+        name: _name.text.trim(),
+        username: _username.text.trim(),
+        bio: '$_specialization Developer | ${_bio.text.trim()}',
+      );
+      if (mounted) Navigator.popUntil(context, (route) => route.isFirst);
+    } catch (e) {
+      // The account failed (taken username, weak password): back to step 1.
+      if (mounted) setState(() => _step = 0);
+      _say('Error: ${authMessage(e)}');
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _handleGoogleSignup() async {
-    setState(() => _isLoading = true);
+  Future<void> _google() async {
+    setState(() => _busy = true);
     try {
       await context.read<AuthService>().signInWithGoogle();
-      if (mounted) {
-        Navigator.popUntil(context, (route) => route.isFirst);
-      }
+      if (mounted) Navigator.popUntil(context, (route) => route.isFirst);
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Google Sign-up failed: ${e.toString()}')),
-        );
-      }
+      _say('Google Sign-up failed: ${authMessage(e)}');
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _back() {
+    if (_step == 1) {
+      setState(() => _step = 0);
+    } else {
+      Navigator.pop(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                Column(
-                  children: [
-                    Text(
-                      'Join the Hub',
-                      style: theme.textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Start yourIT learning journey today',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFFB0BEC5),
-                      ),
-                    ),
-                  ],
-                ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.2, end: 0),
-
-                const SizedBox(height: 32),
-
-                // Full Name
-                _buildTextField(
-                  controller: _nameController,
-                  label: 'Full Name',
-                  hint: 'Enter your full name',
-                  icon: Icons.person_outline,
-                  validator: (v) => v!.isEmpty ? 'Name is required' : null,
-                ).animate().fadeIn(delay: 200.ms),
-
-                const SizedBox(height: 16),
-
-                // Username
-                _buildTextField(
-                  controller: _usernameController,
-                  label: 'Username',
-                  hint: '@username',
-                  icon: Icons.alternate_email,
-                  validator: validateUsername,
-                ).animate().fadeIn(delay: 250.ms),
-
-                const SizedBox(height: 16),
-
-                // Email
-                _buildTextField(
-                  controller: _emailController,
-                  label: 'Email',
-                  hint: 'your.email@example.com',
-                  icon: Icons.email_outlined,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) {
-                    if (v!.isEmpty) return 'Email is required';
-                    if (!v.contains('@')) return 'Invalid email';
-                    return null;
-                  },
-                ).animate().fadeIn(delay: 300.ms),
-
-                const SizedBox(height: 16),
-
-                // Password
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Password',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFFB0BEC5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      validator: (v) {
-                        if (v!.isEmpty) return 'Password is required';
-                        if (v.length < 6) return 'Min 6 characters';
-                        return null;
-                      },
-                      decoration: InputDecoration(
-                        hintText: 'Min 8 characters',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () {
-                            setState(
-                              () => _obscurePassword = !_obscurePassword,
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ).animate().fadeIn(delay: 350.ms),
-
-                const SizedBox(height: 16),
-
-                // Tech Stack Dropdown
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Primary Tech Stack',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: const Color(0xFFB0BEC5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedTechStack,
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.code),
-                        hintText: 'Select your specialization',
-                      ),
-                      dropdownColor: const Color(0xFF1A2332),
-                      items: _techStacks.map((stack) {
-                        return DropdownMenuItem(
-                          value: stack,
-                          child: Text(stack),
-                        );
-                      }).toList(),
-                      onChanged: (value) {
-                        setState(() => _selectedTechStack = value!);
-                      },
-                    ),
-                  ],
-                ).animate().fadeIn(delay: 400.ms),
-
-                const SizedBox(height: 16),
-
-                // Bio (Optional)
-                _buildTextField(
-                  controller: _bioController,
-                  label: 'Bio (Optional)',
-                  hint: 'Tell us about yourself...',
-                  icon: Icons.description_outlined,
-                  maxLines: 2,
-                  required: false,
-                ).animate().fadeIn(delay: 450.ms),
-
-                const SizedBox(height: 20),
-
-                // Terms of Service Checkbox
-                Row(
-                  children: [
-                    Checkbox(
-                      value: _acceptedTerms,
-                      onChanged: (value) {
-                        setState(() => _acceptedTerms = value!);
-                      },
-                      activeColor: const Color(0xFF2196F3),
-                    ),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() => _acceptedTerms = !_acceptedTerms);
-                        },
-                        child: Text.rich(
-                          TextSpan(
-                            text: 'I agree to the ',
-                            style: theme.textTheme.bodySmall,
-                            children: [
-                              TextSpan(
-                                text: 'Terms of Service',
-                                style: const TextStyle(
-                                  color: Color(0xFF2196F3),
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                              TextSpan(
-                                text: ' and ',
-                                style: theme.textTheme.bodySmall,
-                              ),
-                              TextSpan(
-                                text: 'Privacy Policy',
-                                style: const TextStyle(
-                                  color: Color(0xFF2196F3),
-                                  fontWeight: FontWeight.w600,
-                                  decoration: TextDecoration.underline,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ).animate().fadeIn(delay: 500.ms),
-
-                const SizedBox(height: 24),
-
-                // Sign Up Button
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _handleSignup,
-                    child: _isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Create Account',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ).animate().fadeIn(delay: 550.ms),
-
-                const SizedBox(height: 24),
-
-                // Divider
-                Row(
-                  children: [
-                    Expanded(
-                      child: Divider(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        thickness: 1,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'OR',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: const Color(0xFF6B7A90),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child: Divider(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        thickness: 1,
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-
-                // Google Sign-up
-                SizedBox(
-                  height: 52,
-                  child: OutlinedButton(
-                    onPressed: _isLoading ? null : _handleGoogleSignup,
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      backgroundColor: const Color(0xFF1A2332),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          padding: const EdgeInsets.all(4),
-                          child: const Icon(
-                            Icons.g_mobiledata,
-                            color: Color(0xFF4285F4),
-                            size: 16,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          'Continue with Google',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Sign In Link
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Already have an account? ',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF6B7A90),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text(
-                        'Sign In',
-                        style: TextStyle(
-                          color: Color(0xFF2196F3),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 24),
-              ],
-            ),
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: AuthLayout(
+        formWidth: 440,
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Back',
+            onPressed: _back,
+            icon: const Icon(LucideIcons.arrowLeft),
           ),
         ),
+        form: _form(context),
       ),
     );
   }
 
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required String hint,
-    required IconData icon,
-    String? Function(String?)? validator,
-    TextInputType? keyboardType,
-    int maxLines = 1,
-    bool required = true,
-  }) {
-    final theme = Theme.of(context);
+  Widget _form(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+
+    Widget bar(bool on) => Expanded(
+      child: Container(
+        height: 4,
+        decoration: BoxDecoration(
+          color: on ? c.primary : c.border,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+      ),
+    );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: const Color(0xFFB0BEC5),
-            fontWeight: FontWeight.w600,
+        // Only wide screens have no app bar with a back button.
+        if (MediaQuery.sizeOf(context).width >= kAuthSplitWidth)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _back,
+              icon: const Icon(LucideIcons.arrowLeft, size: 18),
+              label: const Text('Back'),
+            ),
+          ),
+        Text('Create your account', style: text.headlineMedium),
+        const SizedBox(height: 14),
+        Semantics(
+          label: 'Step ${_step + 1} of 2',
+          child: Row(
+            children: [bar(true), const SizedBox(width: 6), bar(_step == 1)],
           ),
         ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          validator: required ? validator : null,
-          keyboardType: keyboardType,
-          maxLines: maxLines,
-          style: const TextStyle(color: Colors.white),
-          decoration: InputDecoration(hintText: hint, prefixIcon: Icon(icon)),
+        const SizedBox(height: 6),
+        Text(
+          'Step ${_step + 1} of 2',
+          style: AppType.body(12.5).copyWith(color: c.textMuted),
+        ),
+        const SizedBox(height: 20),
+        // Both steps stay in the tree so step 1 keeps what was typed.
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Offstage(offstage: _step != 0, child: _stepOne(context)),
+              Offstage(offstage: _step != 1, child: _stepTwo()),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        if (_step == 0) ...[
+          AppButton(label: 'Continue', expand: true, onPressed: _next),
+          const SizedBox(height: 20),
+          const OrDivider(),
+          const SizedBox(height: 20),
+          AppButton(
+            label: 'Continue with Google',
+            kind: AppButtonKind.outline,
+            leading: const GoogleLogo(),
+            expand: true,
+            onPressed: _busy ? null : _google,
+          ),
+        ] else
+          AppButton(
+            label: 'Create account',
+            expand: true,
+            loading: _busy,
+            onPressed: _create,
+          ),
+        const SizedBox(height: 20),
+        AuthSwitch(
+          prompt: 'Have an account?',
+          action: 'Sign in',
+          onTap: () => Navigator.popUntil(context, (route) => route.isFirst),
         ),
       ],
     );
   }
+
+  Widget _stepOne(BuildContext context) {
+    final c = context.colors;
+    final username = normalizeUsername(_username.text);
+    final strength = passwordStrength(_password.text);
+    final strengthColor = [
+      c.border,
+      c.danger,
+      c.live,
+      c.starFill,
+      c.success,
+    ][strength];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppTextField(
+          label: 'Full name',
+          hint: 'Aigerim Sadykova',
+          controller: _name,
+          icon: LucideIcons.user,
+          autofillHints: const [AutofillHints.name],
+          validator: (v) =>
+              (v ?? '').trim().isEmpty ? 'Name is required' : null,
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Username',
+          hint: 'username',
+          controller: _username,
+          username: true,
+          // Only the format is known here; a taken name is reported on submit.
+          success: username.isNotEmpty && validateUsername(username) == null
+              ? 'Looks good'
+              : null,
+          onChanged: (_) => setState(() {}),
+          validator: validateUsername,
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Email',
+          hint: 'you@company.kz',
+          controller: _email,
+          icon: LucideIcons.mail,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          validator: (v) {
+            if ((v ?? '').isEmpty) return 'Email is required';
+            if (!v!.contains('@')) return 'Invalid email';
+            return null;
+          },
+        ),
+        const SizedBox(height: 16),
+        AppTextField(
+          label: 'Password',
+          hint: 'At least 6 characters',
+          controller: _password,
+          icon: LucideIcons.lock,
+          password: true,
+          autofillHints: const [AutofillHints.newPassword],
+          onChanged: (_) => setState(() {}),
+          validator: (v) {
+            if ((v ?? '').isEmpty) return 'Password is required';
+            if (v!.length < 6) return 'Min 6 characters';
+            return null;
+          },
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: strength == 0
+              ? 'Password strength'
+              : 'Password strength: ${passwordStrengthLabel(strength)}',
+          child: Row(
+            children: [
+              for (var i = 1; i <= 4; i++) ...[
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: i <= strength ? strengthColor : c.border,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+                if (i < 4) const SizedBox(width: 4),
+              ],
+              SizedBox(
+                width: 56,
+                child: Text(
+                  passwordStrengthLabel(strength),
+                  textAlign: TextAlign.right,
+                  style: AppType.body(12.5).copyWith(color: c.textMuted),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'What do you build?',
+          style: AppType.body(
+            13.5,
+            weight: FontWeight.w600,
+          ).copyWith(color: c.textSecondary),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final value in _specializations)
+              AppChip(
+                label: value,
+                selected: _specialization == value,
+                onTap: () => setState(() => _specialization = value),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        // The whole row toggles; the box alone is too small a target.
+        InkWell(
+          onTap: () => setState(() => _acceptedTerms = !_acceptedTerms),
+          borderRadius: BorderRadius.circular(AppRadius.small),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSize.touch),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: _acceptedTerms,
+                  onChanged: (v) => setState(() => _acceptedTerms = v!),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'I agree to the ',
+                      children: [
+                        TextSpan(
+                          text: 'Terms of Service',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: c.text,
+                          ),
+                        ),
+                        const TextSpan(text: ' and '),
+                        TextSpan(
+                          text: 'Privacy Policy',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: c.text,
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: AppType.body(13.5).copyWith(color: c.textMuted),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _stepTwo() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AppTextField(
+        label: 'Bio (optional)',
+        hint: 'What are you working on?',
+        controller: _bio,
+        maxLines: 4,
+      ),
+    ],
+  );
 }

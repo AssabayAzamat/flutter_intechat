@@ -1,440 +1,407 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../models/channel_model.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/cards.dart';
+import '../../../core/ui/chips.dart';
+import '../../../core/ui/fields.dart';
+import '../../../core/ui/lists.dart';
+import '../../../core/ui/tokens.dart';
+import '../../search/data/user_search.dart';
 import '../data/channel_service.dart';
+import '../models/channel_model.dart';
 import 'channel_chat_screen.dart';
 
+const channelCategories = [
+  'Development',
+  'Infrastructure',
+  'Community',
+  'General',
+];
+
+enum ChannelView { all, joined }
+
+/// Channels shown for a tab, a category and a search text.
+List<Channel> channelsFor(
+  List<Channel> all, {
+  required String userId,
+  required ChannelView view,
+  required String? category,
+  required String query,
+}) {
+  final shown = [
+    for (final channel in all)
+      if ((view == ChannelView.all || channel.isMember(userId)) &&
+          (category == null || channel.category == category) &&
+          (query.trim().isEmpty ||
+              matchesQuery(query, [channel.name, channel.description])))
+        channel,
+  ]..sort((a, b) => a.name.compareTo(b.name));
+  return shown;
+}
+
+/// Browse, join and create channels.
 class ChannelDiscoveryScreen extends StatefulWidget {
-  const ChannelDiscoveryScreen({super.key});
+  /// Set on a wide screen to open a channel next to the sidebar.
+  final ValueChanged<Channel>? onOpen;
+
+  const ChannelDiscoveryScreen({super.key, this.onOpen});
 
   @override
   State<ChannelDiscoveryScreen> createState() => _ChannelDiscoveryScreenState();
 }
 
 class _ChannelDiscoveryScreenState extends State<ChannelDiscoveryScreen> {
-  final _channels = ChannelService().getAllChannels();
+  final _service = ChannelService();
+  late final _channels = _service.getAllChannels();
+  final _me = FirebaseAuth.instance.currentUser?.uid ?? '';
+  final _search = TextEditingController();
+  final _busy = <String>{};
+  var _view = ChannelView.all;
+  String? _category;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _toggle(Channel channel) async {
+    if (_me.isEmpty) return;
+    setState(() => _busy.add(channel.id));
+    try {
+      if (channel.isMember(_me)) {
+        await _service.leaveChannel(channel.id, _me);
+      } else {
+        await _service.joinChannel(channel.id, _me);
+      }
+    } catch (e) {
+      _say('Error: $e');
+    } finally {
+      if (mounted) setState(() => _busy.remove(channel.id));
+    }
+  }
+
+  void _open(Channel channel) {
+    if (!channel.isMember(_me)) {
+      return _say('Join the channel first to access it');
+    }
+    if (widget.onOpen != null) return widget.onOpen!(channel);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ChannelChatScreen(channel: channel)),
+    );
+  }
+
+  Future<void> _seed() async {
+    try {
+      await _service.seedDefaultChannels();
+    } catch (e) {
+      _say('Error: $e');
+    }
+  }
+
+  void _create() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _CreateChannelSheet(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
-
+    final c = context.colors;
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text('Browse Channels'),
-        elevation: 0,
-      ),
-      body: StreamBuilder<List<Channel>>(
-        stream: _channels,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  'Error loading channels: ${snapshot.error}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.red[300]),
-                ),
-              ),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final channels = snapshot.data ?? [];
-          if (channels.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.chat_bubble_outline,
-                    size: 64,
-                    color: Colors.grey[700],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'No channels available',
-                    style: TextStyle(color: Colors.grey[400], fontSize: 16),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton.icon(
-                    onPressed: () async {
-                      try {
-                        await ChannelService().seedDefaultChannels();
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(
-                            context,
-                          ).showSnackBar(SnackBar(content: Text('Error: $e')));
-                        }
-                      }
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Initialize Default Channels'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          // Group channels by category
-          final channelsByCategory = <String, List<Channel>>{};
-          for (final channel in channels) {
-            channelsByCategory
-                .putIfAbsent(channel.category, () => [])
-                .add(channel);
-          }
-
-          // Sort channels within each category
-          for (final category in channelsByCategory.keys) {
-            channelsByCategory[category]!.sort(
-              (a, b) => a.name.compareTo(b.name),
-            );
-          }
-
-          // Sort categories
-          final sortedCategories = channelsByCategory.keys.toList()
-            ..sort((a, b) {
-              const order = ['Development', 'Infrastructure', 'Community'];
-              return order.indexOf(a).compareTo(order.indexOf(b));
-            });
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: sortedCategories.length,
-            itemBuilder: (context, index) {
-              final category = sortedCategories[index];
-              final categoryChannels = channelsByCategory[category]!;
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (index > 0) const SizedBox(height: 24),
-                  // Category Header
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      category.toUpperCase(),
-                      style: TextStyle(
-                        color: Colors.grey[500],
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                  // Channel Cards
-                  ...categoryChannels.map((channel) {
-                    return _ChannelCard(channel: channel, userId: userId);
-                  }),
-                ],
-              );
-            },
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showCreateChannelDialog(context),
-        backgroundColor: const Color(0xFF2196F3),
-        child: const Icon(Icons.add),
+      backgroundColor: c.background,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: StreamBuilder<List<Channel>>(
+              stream: _channels,
+              builder: (context, snapshot) {
+                final all = snapshot.data;
+                final joined = all?.where((ch) => ch.isMember(_me)).length ?? 0;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(context, all ?? const [], joined),
+                    Expanded(child: _body(context, snapshot)),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
       ),
     );
   }
 
-  void _showCreateChannelDialog(BuildContext context) {
-    final nameController = TextEditingController();
-    final descriptionController = TextEditingController();
-    String selectedCategory = 'Development';
+  Widget _header(BuildContext context, List<Channel> all, int joined) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    // Only categories that have channels.
     final categories = [
-      'Development',
-      'Infrastructure',
-      'Community',
-      'General',
+      for (final category in channelCategories)
+        if (all.any((ch) => ch.category == category)) category,
     ];
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
-        title: const Text(
-          'Create Channel',
-          style: TextStyle(color: Colors.white),
-        ),
-        content: StatefulBuilder(
-          builder: (context, setState) => Column(
-            mainAxisSize: MainAxisSize.min,
+    return Container(
+      color: c.surface,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              TextField(
-                controller: nameController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Channel Name',
-                  hintText: 'e.g. flutter-dev',
-                  labelStyle: TextStyle(color: Colors.grey),
-                  hintStyle: TextStyle(color: Colors.grey),
-                  prefixText: '# ',
-                  prefixStyle: TextStyle(color: Colors.white),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.grey),
-                  ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Channels', style: text.headlineLarge),
                 ),
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: descriptionController,
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Description',
-                  labelStyle: TextStyle(color: Colors.grey),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.grey),
+              PopupMenuButton<String>(
+                tooltip: 'More',
+                icon: const Icon(LucideIcons.ellipsis),
+                onSelected: (_) => _seed(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'seed',
+                    child: Text('Add the default channels'),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: selectedCategory,
-                dropdownColor: const Color(0xFF1E293B),
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  labelText: 'Category',
-                  labelStyle: TextStyle(color: Colors.grey),
-                  enabledBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.grey),
-                  ),
-                ),
-                items: categories
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                    .toList(),
-                onChanged: (v) => setState(() => selectedCategory = v!),
+              const SizedBox(width: 4),
+              AppButton(
+                label: 'Create',
+                kind: AppButtonKind.ink,
+                icon: LucideIcons.plus,
+                onPressed: _create,
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Find a channel',
+              prefixIcon: const Icon(LucideIcons.search, size: 20),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear',
+                      onPressed: () => setState(_search.clear),
+                      icon: const Icon(LucideIcons.x, size: 18),
+                    ),
+              fillColor: c.bubble,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderSide: BorderSide.none,
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.button),
+                borderSide: BorderSide.none,
+              ),
+            ),
           ),
-          ElevatedButton(
-            onPressed: () {
-              if (nameController.text.isNotEmpty) {
-                ChannelService().createChannel(
-                  name: nameController.text,
-                  description: descriptionController.text,
-                  category: selectedCategory,
-                );
-                Navigator.pop(context);
-              }
-            },
-            child: const Text('Create'),
+          SizedBox(
+            height: AppSize.touch + 12,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              children: [
+                _chip(
+                  'All',
+                  _view == ChannelView.all && _category == null,
+                  () => setState(() {
+                    _view = ChannelView.all;
+                    _category = null;
+                  }),
+                ),
+                _chip(
+                  'Joined · $joined',
+                  _view == ChannelView.joined,
+                  () => setState(() {
+                    _view = ChannelView.joined;
+                    _category = null;
+                  }),
+                ),
+                for (final category in categories)
+                  _chip(
+                    category,
+                    _category == category,
+                    () => setState(() {
+                      _view = ChannelView.all;
+                      _category = category;
+                    }),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: AppChip(label: label, selected: selected, onTap: onTap),
+  );
+
+  Widget _body(BuildContext context, AsyncSnapshot<List<Channel>> snapshot) {
+    if (snapshot.hasError) {
+      return const EmptyState(
+        icon: LucideIcons.circleAlert,
+        message: 'Could not load channels',
+      );
+    }
+    final all = snapshot.data;
+    if (all == null) return const Center(child: CircularProgressIndicator());
+    if (all.isEmpty) {
+      return EmptyState(
+        icon: LucideIcons.hash,
+        message: 'No channels yet. Create the first one.',
+        action: 'Create a channel',
+        onAction: _create,
+      );
+    }
+
+    final shown = channelsFor(
+      all,
+      userId: _me,
+      view: _view,
+      category: _category,
+      query: _search.text,
+    );
+    if (shown.isEmpty) {
+      return EmptyState(
+        icon: LucideIcons.searchX,
+        message: _view == ChannelView.joined && _search.text.isEmpty
+            ? 'You have not joined a channel yet'
+            : 'No channels found',
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      itemCount: shown.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, i) {
+        final channel = shown[i];
+        return ChannelTile(
+          name: channel.name,
+          description: channel.description,
+          members: channel.memberCount,
+          joined: channel.isMember(_me),
+          busy: _busy.contains(channel.id),
+          onTap: () => _open(channel),
+          onToggle: () => _toggle(channel),
+        );
+      },
+    );
+  }
 }
 
-class _ChannelCard extends StatefulWidget {
-  final Channel channel;
-  final String userId;
-
-  const _ChannelCard({required this.channel, required this.userId});
+class _CreateChannelSheet extends StatefulWidget {
+  const _CreateChannelSheet();
 
   @override
-  State<_ChannelCard> createState() => _ChannelCardState();
+  State<_CreateChannelSheet> createState() => _CreateChannelSheetState();
 }
 
-class _ChannelCardState extends State<_ChannelCard> {
-  bool _isLoading = false;
+class _CreateChannelSheetState extends State<_CreateChannelSheet> {
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _description = TextEditingController();
+  var _category = channelCategories.first;
+  var _busy = false;
 
-  Future<void> _toggleJoin() async {
-    if (widget.userId.isEmpty) return;
-
-    setState(() => _isLoading = true);
-
-    try {
-      final isMember = widget.channel.isMember(widget.userId);
-
-      if (isMember) {
-        await ChannelService().leaveChannel(widget.channel.id, widget.userId);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Left ${widget.channel.displayName}'),
-              backgroundColor: Colors.red[700],
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      } else {
-        await ChannelService().joinChannel(widget.channel.id, widget.userId);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Joined ${widget.channel.displayName}'),
-              backgroundColor: Colors.green[700],
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: Colors.red[700],
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    }
+  @override
+  void dispose() {
+    _name.dispose();
+    _description.dispose();
+    super.dispose();
   }
 
-  void _openChannel() {
-    if (!widget.channel.isMember(widget.userId)) {
-      // Must join first
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Join the channel first to access it'),
-          duration: Duration(seconds: 2),
-        ),
+  Future<void> _create() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _busy = true);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ChannelService().createChannel(
+        name: _name.text.trim(),
+        description: _description.text.trim(),
+        category: _category,
       );
-      return;
+      navigator.pop();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Error: $e')));
+      if (mounted) setState(() => _busy = false);
     }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ChannelChatScreen(channel: widget.channel),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isMember = widget.channel.isMember(widget.userId);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isMember
-              ? widget.channel.color.withValues(alpha: 0.5)
-              : Colors.grey.withValues(alpha: 0.2),
-          width: isMember ? 2 : 1,
-        ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _openChannel,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      // Above the keyboard.
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Icon
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: widget.channel.color.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(
-                      widget.channel.iconEmoji,
-                      style: const TextStyle(fontSize: 24),
-                    ),
-                  ),
+                Text('New channel', style: text.titleLarge),
+                const SizedBox(height: 16),
+                AppTextField(
+                  label: 'Channel name',
+                  hint: 'e.g. flutter-dev',
+                  controller: _name,
+                  validator: (v) =>
+                      (v ?? '').trim().isEmpty ? 'Name is required' : null,
                 ),
-                const SizedBox(width: 12),
-                // Info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.channel.displayName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        widget.channel.description,
-                        style: TextStyle(color: Colors.grey[400], fontSize: 13),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          Icon(Icons.people, size: 14, color: Colors.grey[500]),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${widget.channel.memberCount} members',
-                            style: TextStyle(
-                              color: Colors.grey[500],
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: 16),
+                AppTextField(
+                  label: 'Description',
+                  controller: _description,
+                  maxLines: 2,
                 ),
-                const SizedBox(width: 12),
-                // Join Button
-                _isLoading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : isMember
-                    ? IconButton(
-                        onPressed: _toggleJoin,
-                        icon: Icon(
-                          Icons.check_circle,
-                          color: widget.channel.color,
-                        ),
-                      )
-                    : ElevatedButton(
-                        onPressed: _toggleJoin,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2196F3),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Text(
-                          'JOIN',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                          ),
-                        ),
+                const SizedBox(height: 16),
+                Text('Category', style: text.labelMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final category in channelCategories)
+                      AppChip(
+                        label: category,
+                        selected: _category == category,
+                        onTap: () => setState(() => _category = category),
                       ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                AppButton(
+                  label: 'Create channel',
+                  expand: true,
+                  loading: _busy,
+                  onPressed: _create,
+                ),
               ],
             ),
           ),

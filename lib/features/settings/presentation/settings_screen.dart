@@ -1,273 +1,295 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
-import '../../auth/data/auth_service.dart';
-import '../../profile/edit_profile_screen.dart';
-import 'package:it_hub/features/settings/presentation/change_password_screen.dart';
 
-class SettingsScreen extends StatelessWidget {
+import '../../../core/feature_flags.dart';
+import '../../../core/theme.dart';
+import '../../../core/ui/avatar.dart';
+import '../../../core/ui/brand.dart';
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/cards.dart';
+import '../../../core/ui/tokens.dart';
+import '../../../core/ui/type.dart';
+import '../../../core/users/user_cache.dart';
+import '../../ai_advisor/data/ai_service.dart';
+import '../../ai_advisor/presentation/ai_chat_screen.dart';
+import '../../auth/data/auth_service.dart';
+import '../../conference/data/conference_service.dart';
+import '../../events/my_schedule_screen.dart';
+import '../../notifications/notifications_screen.dart';
+import '../../profile/edit_profile_screen.dart';
+import '../../profile/user_profile_screen.dart';
+import 'change_password_screen.dart';
+
+/// "Me": the account, what is planned, preferences and signing out.
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A1929),
-      appBar: AppBar(
-        title: const Text(
-          'Settings',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: const Color(0xFF0A1929),
-        elevation: 0,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // Account Section
-          _buildSectionHeader('Account', Icons.person_outline),
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.account_circle,
-            title: 'Edit Profile',
-            subtitle: 'Update your personal information',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const EditProfileScreen(),
-                ),
-              );
-            },
-          ).animate().fadeIn(delay: 50.ms).slideX(begin: -0.1, end: 0),
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
 
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.vpn_key,
-            title: 'Change Password',
-            subtitle: 'Update your security credentials',
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ChangePasswordScreen(),
-                ),
-              );
-            },
-          ).animate().fadeIn(delay: 100.ms).slideX(begin: -0.1, end: 0),
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _me = FirebaseAuth.instance.currentUser!.uid;
+  late final _scheduled = ConferenceService().getUserInterestedUpcomingEvents(
+    _me,
+    limit: 50,
+  );
+  final _aiConfigured = AiService.isConfigured();
 
-          const SizedBox(height: 24),
-
-          // About Section
-          _buildSectionHeader('About', Icons.info_outline),
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.description_outlined,
-            title: 'Terms of Service',
-            onTap: () {
-              _showInfoDialog(
-                context,
-                'Terms of Service',
-                'View our terms of service at ithub.com/terms',
-              );
-            },
-          ).animate().fadeIn(delay: 250.ms).slideX(begin: -0.1, end: 0),
-
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.privacy_tip_outlined,
-            title: 'Privacy Policy',
-            onTap: () {
-              _showInfoDialog(
-                context,
-                'Privacy Policy',
-                'View our privacy policy at ithub.com/privacy',
-              );
-            },
-          ).animate().fadeIn(delay: 300.ms).slideX(begin: -0.1, end: 0),
-
-          const SizedBox(height: 8),
-          _buildSettingCard(
-            context,
-            icon: Icons.info_outlined,
-            title: 'App Version',
-            subtitle: '1.0.0 (Beta)',
-          ).animate().fadeIn(delay: 350.ms).slideX(begin: -0.1, end: 0),
-
-          const SizedBox(height: 32),
-
-          // Logout Button
-          Container(
-            width: double.infinity,
-            height: 52,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Colors.red.shade400.withValues(alpha: 0.5),
-                width: 1.5,
-              ),
-            ),
-            child: TextButton(
-              onPressed: () async {
-                final confirm = await _showLogoutDialog(context);
-                if (confirm == true && context.mounted) {
-                  await context.read<AuthService>().signOut();
-                  if (context.mounted) {
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                  }
-                }
-              },
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.logout, color: Colors.red.shade400),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Sign Out',
-                    style: TextStyle(
-                      color: Colors.red.shade400,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ).animate().fadeIn(delay: 400.ms).scale(),
-
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
+  void _open(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, color: const Color(0xFF2196F3), size: 20),
-        const SizedBox(width: 8),
-        Text(
-          title.toUpperCase(),
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1.2,
-            color: Color(0xFF6B7A90),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSettingCard(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    VoidCallback? onTap,
-    Widget? trailing,
-  }) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A2332),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.05),
-          width: 1,
-        ),
-      ),
-      child: ListTile(
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2196F3).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Icon(icon, color: const Color(0xFF2196F3), size: 20),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w500,
-            fontSize: 15,
-          ),
-        ),
-        subtitle: subtitle != null
-            ? Text(
-                subtitle,
-                style: const TextStyle(color: Color(0xFF6B7A90), fontSize: 13),
-              )
-            : null,
-        trailing:
-            trailing ??
-            (onTap != null
-                ? const Icon(
-                    Icons.arrow_forward_ios,
-                    size: 14,
-                    color: Color(0xFF6B7A90),
-                  )
-                : null),
-        onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      ),
-    );
-  }
-
-  Future<bool?> _showLogoutDialog(BuildContext context) {
-    return showDialog<bool>(
+  Future<void> _signOut() async {
+    final auth = context.read<AuthService>();
+    final navigator = Navigator.of(context);
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2332),
-        title: const Text('Sign Out', style: TextStyle(color: Colors.white)),
-        content: const Text(
-          'Are you sure you want to sign out?',
-          style: TextStyle(color: Color(0xFFB0BEC5)),
-        ),
+      builder: (dialog) => AlertDialog(
+        title: const Text('Sign out'),
+        content: const Text('Are you sure you want to sign out?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'Cancel',
-              style: TextStyle(color: Color(0xFF6B7A90)),
-            ),
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialog, true),
             style: TextButton.styleFrom(
-              backgroundColor: Colors.red.shade400.withValues(alpha: 0.1),
+              foregroundColor: context.colors.dangerText,
             ),
-            child: Text(
-              'Sign Out',
-              style: TextStyle(color: Colors.red.shade400),
-            ),
+            child: const Text('Sign out'),
           ),
         ],
       ),
     );
+    if (confirmed != true) return;
+    // The shell is replaced by the sign-in screen once the session ends.
+    navigator.popUntil((route) => route.isFirst);
+    await auth.signOut();
   }
 
-  void _showInfoDialog(BuildContext context, String title, String content) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2332),
-        title: Text(title, style: const TextStyle(color: Colors.white)),
-        content: Text(
-          content,
-          style: const TextStyle(color: Color(0xFFB0BEC5)),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text(
-              'Close',
-              style: TextStyle(color: Color(0xFF2196F3)),
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final theme = context.watch<ThemeNotifier>();
+
+    return Scaffold(
+      backgroundColor: c.background,
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Me', style: text.headlineLarge),
+                ),
+                const SizedBox(height: 16),
+                _profileCard(context),
+                const SizedBox(height: 20),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      StreamBuilder(
+                        stream: _scheduled,
+                        builder: (context, snapshot) => _row(
+                          LucideIcons.calendarDays,
+                          'My schedule',
+                          trailing: snapshot.hasData
+                              ? '${snapshot.data!.length}'
+                              : null,
+                          onTap: () => _open(const MyScheduleScreen()),
+                        ),
+                      ),
+                      FutureBuilder<bool>(
+                        future: _aiConfigured,
+                        builder: (context, snapshot) => snapshot.data == true
+                            ? _row(
+                                LucideIcons.sparkles,
+                                'AI advisor',
+                                onTap: () => _open(const AiChatScreen()),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _row(
+                        LucideIcons.bell,
+                        'Notifications',
+                        onTap: () => _open(const NotificationsScreen()),
+                      ),
+                      _row(
+                        LucideIcons.lockKeyhole,
+                        'Change password',
+                        onTap: () => _open(const ChangePasswordScreen()),
+                      ),
+                      SwitchListTile(
+                        value: theme.isDark,
+                        onChanged: (_) => theme.toggleTheme(),
+                        secondary: Icon(LucideIcons.moon, color: c.textMuted),
+                        title: Text(
+                          'Dark mode',
+                          style: AppType.body(15, weight: FontWeight.w600),
+                        ),
+                      ),
+                      if (kEnableLanguages)
+                        _row(LucideIcons.languages, 'Language', onTap: () {}),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                AppButton(
+                  label: 'Sign out',
+                  kind: AppButtonKind.outline,
+                  icon: LucideIcons.logOut,
+                  expand: true,
+                  onPressed: _signOut,
+                ),
+                const SizedBox(height: 20),
+                Center(
+                  child: Text('InteChat 1.0.0 (Beta)', style: text.bodySmall),
+                ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _profileCard(BuildContext context) {
+    final c = context.colors;
+    return UserBuilder(
+      userId: _me,
+      builder: (context, data) {
+        final name = data?['name'] as String? ?? '';
+        final username = data?['username'] as String? ?? '';
+        final bio = data?['bio'] as String? ?? '';
+        return Container(
+          decoration: BoxDecoration(
+            color: c.ink,
+            borderRadius: BorderRadius.circular(AppRadius.block),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              const Positioned.fill(child: HeroShapes()),
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppAvatar(
+                      name: name,
+                      seed: _me,
+                      photoUrl: data?['photoUrl'] as String? ?? '',
+                      size: 64,
+                      ringColor: c.ink,
+                    ),
+                    const SizedBox(height: 14),
+                    // The shapes sit on the right; the text keeps to the left.
+                    FractionallySizedBox(
+                      widthFactor: 0.7,
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name.isEmpty ? '…' : name,
+                            style: AppType.heading(
+                              22,
+                            ).copyWith(color: AppColors.onInk),
+                          ),
+                          if (username.isNotEmpty)
+                            Text(
+                              '@$username',
+                              style: AppType.mono(
+                                13.5,
+                              ).copyWith(color: AppColors.onInkMuted),
+                            ),
+                          if (bio.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              bio,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.body(
+                                13.5,
+                              ).copyWith(color: AppColors.onInkMuted),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        FilledButton(
+                          onPressed: () => _open(const EditProfileScreen()),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.onInk,
+                            foregroundColor: c.ink,
+                          ),
+                          child: const Text('Edit profile'),
+                        ),
+                        FilledButton(
+                          onPressed: () =>
+                              _open(UserProfileScreen(userId: _me)),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: c.ink2,
+                            foregroundColor: AppColors.onInk,
+                          ),
+                          child: const Text('View public profile'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _row(
+    IconData icon,
+    String label, {
+    String? trailing,
+    required VoidCallback onTap,
+  }) {
+    final c = context.colors;
+    return ListTile(
+      onTap: onTap,
+      leading: Icon(icon, color: c.textMuted),
+      title: Text(label, style: AppType.body(15, weight: FontWeight.w600)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (trailing != null)
+            Text(
+              trailing,
+              style: AppType.body(14).copyWith(color: c.textMuted),
+            ),
+          const SizedBox(width: 4),
+          Icon(LucideIcons.chevronRight, size: 18, color: c.textFaint),
         ],
       ),
     );

@@ -8,7 +8,10 @@ class MessageList extends StatefulWidget {
   final String currentUserId;
   final EdgeInsets padding;
   final Widget empty;
-  final Widget Function(BuildContext context, MessageDoc doc) itemBuilder;
+
+  /// [older] is the message just before [doc], for day separators.
+  final Widget Function(BuildContext context, MessageDoc doc, MessageDoc? older)
+  itemBuilder;
 
   const MessageList({
     super.key,
@@ -92,7 +95,11 @@ class _MessageListState extends State<MessageList> {
               }
               return KeyedSubtree(
                 key: ValueKey(docs[index].id),
-                child: widget.itemBuilder(context, docs[index]),
+                child: widget.itemBuilder(
+                  context,
+                  docs[index],
+                  index + 1 < docs.length ? docs[index + 1] : null,
+                ),
               );
             },
           ),

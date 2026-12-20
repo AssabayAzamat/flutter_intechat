@@ -1,16 +1,21 @@
-import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/data/message_pager.dart';
 import '../../../core/media/attachment.dart';
 import '../../../core/media/attachment_view.dart';
 import '../../../core/media/upload_service.dart';
+import '../../../core/ui/messages.dart';
+import '../../../core/ui/tokens.dart';
+import '../../../core/ui/type.dart';
 import '../../../core/widgets/message_composer.dart';
-import '../../../core/data/message_pager.dart';
-import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/message_list.dart';
+import '../../presence/user_avatar.dart';
 import '../../profile/user_profile_screen.dart';
-import '../models/channel_model.dart';
 import '../data/channel_service.dart';
+import '../models/channel_model.dart';
 
 class ChannelChatScreen extends StatefulWidget {
   final Channel channel;
@@ -23,6 +28,7 @@ class ChannelChatScreen extends StatefulWidget {
 
 class _ChannelChatScreenState extends State<ChannelChatScreen> {
   final ChannelService _channels = ChannelService();
+  final _userId = FirebaseAuth.instance.currentUser?.uid ?? '';
   late final MessagePager _pager = MessagePager(
     _channels.messages(widget.channel.id),
     // Read while visible: on open and on every new message.
@@ -66,179 +72,137 @@ class _ChannelChatScreenState extends State<ChannelChatScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final userId = FirebaseAuth.instance.currentUser?.uid ?? '';
+  PreferredSizeWidget _appBar(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final channel = widget.channel;
+    final canGoBack = Navigator.canPop(context);
+    return AppBar(
+      automaticallyImplyLeading: false,
+      titleSpacing: canGoBack ? 0 : 16,
+      leading: canGoBack
+          ? IconButton(
+              tooltip: 'Back',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(LucideIcons.chevronLeft),
+            )
+          : null,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text.rich(
+            TextSpan(
+              text: '#',
+              style: AppType.mono(
+                20,
+                height: 1.2,
+                weight: FontWeight.w700,
+              ).copyWith(color: c.textFaint),
+              children: [TextSpan(text: channel.name, style: text.titleLarge)],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            '${channel.memberCount} '
+            '${channel.memberCount == 1 ? 'member' : 'members'}',
+            style: text.bodySmall,
+          ),
+        ],
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(height: 1, color: c.divider),
+      ),
+    );
+  }
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
-      appBar: AppBar(
-        backgroundColor: widget.channel.color,
-        title: Row(
+  Widget _empty(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
+            Text('#', style: AppType.mono(48).copyWith(color: c.textFaint)),
+            const SizedBox(height: 12),
+            Text('Welcome to #${widget.channel.name}', style: text.titleMedium),
+            const SizedBox(height: 4),
             Text(
-              widget.channel.iconEmoji,
-              style: const TextStyle(fontSize: 20),
+              widget.channel.description,
+              textAlign: TextAlign.center,
+              style: text.bodySmall,
             ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.channel.displayName,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  '${widget.channel.memberCount} members',
-                  style: const TextStyle(fontSize: 12, color: Colors.white70),
-                ),
-              ],
-            ),
+            const SizedBox(height: 12),
+            Text('Be the first to send a message!', style: text.bodySmall),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _message(BuildContext context, MessageDoc doc, MessageDoc? older) {
+    final data = doc.data();
+    final senderId = data['senderId'] as String? ?? '';
+    final senderName = data['senderName'] as String? ?? '';
+    final text = data['text'] as String? ?? '';
+    final time = (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final previous = (older?.data()['timestamp'] as Timestamp?)?.toDate();
+    final attachment = Attachment.fromMessage(data);
+    final mine = senderId == _userId;
+
+    return Column(
+      children: [
+        if (previous == null || !sameDay(previous, time))
+          DateChip(dayLabel(time, DateTime.now())),
+        MessageBubble(
+          mine: mine,
+          text: text,
+          time: clockTime(time),
+          sender: mine ? null : senderName,
+          leading: mine
+              ? null
+              : UserAvatar(
+                  userId: senderId,
+                  name: senderName,
+                  size: 32,
+                  presence: false,
+                  onTap: () => _openProfile(senderId),
+                ),
+          bare: attachment != null && hasOwnSurface(attachment) && text.isEmpty,
+          attachment: attachment == null
+              ? null
+              : AttachmentView(attachment: attachment, mine: mine),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: context.colors.surface,
+      appBar: _appBar(context),
       body: Column(
         children: [
-          // Messages List
           Expanded(
             child: MessageList(
               pager: _pager,
-              currentUserId: userId,
-              empty: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      widget.channel.iconEmoji,
-                      style: const TextStyle(fontSize: 64),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Welcome to ${widget.channel.displayName}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      widget.channel.description,
-                      style: TextStyle(color: Colors.grey[400]),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Be the first to send a message!',
-                      style: TextStyle(color: Colors.grey),
-                    ),
-                  ],
-                ),
-              ),
-              itemBuilder: (context, doc) {
-                final message = doc.data();
-                final senderId = message['senderId'] as String;
-                final senderName = message['senderName'] as String;
-                final text = message['text'] as String?;
-                final timestamp = message['timestamp'] as Timestamp?;
-                final type = message['type'] as String? ?? 'text';
-                final attachment = Attachment.fromMessage(message);
-                final isMe = senderId == userId;
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (!isMe) ...[
-                        LiveAvatar(
-                          userId: senderId,
-                          name: senderName,
-                          radius: 16,
-                          onTap: () => _openProfile(senderId),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: isMe
-                              ? CrossAxisAlignment.end
-                              : CrossAxisAlignment.start,
-                          children: [
-                            if (!isMe)
-                              GestureDetector(
-                                onTap: () => _openProfile(senderId),
-                                child: Text(
-                                  senderName,
-                                  style: TextStyle(
-                                    color: widget.channel.color,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            const SizedBox(height: 4),
-                            if (attachment != null)
-                              AttachmentView(attachment: attachment),
-                            if (type == 'text' || (text ?? '').isNotEmpty)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isMe
-                                      ? const Color(0xFF2196F3)
-                                      : const Color(0xFF1E293B),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  text ?? '',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            if (timestamp != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  _formatTime(timestamp.toDate()),
-                                  style: TextStyle(
-                                    color: Colors.grey[600],
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+              currentUserId: _userId,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              empty: _empty(context),
+              itemBuilder: _message,
             ),
           ),
           MessageComposer(
-            hint: 'Message ${widget.channel.displayName}',
+            hint: 'Message #${widget.channel.name}',
             onSendText: _sendText,
             onSendAttachment: _sendAttachment,
           ),
         ],
       ),
     );
-  }
-
-  String _formatTime(DateTime time) {
-    final now = DateTime.now();
-    final diff = now.difference(time);
-
-    if (diff.inSeconds < 60) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${time.hour}:${time.minute.toString().padLeft(2, '0')}';
   }
 }

@@ -18,6 +18,19 @@ class ConferenceService {
         });
   }
 
+  /// One event as it changes; null once it is deleted.
+  Stream<CommunityConference?> watch(String id) {
+    return _firestore
+        .collection('community_conferences')
+        .doc(id)
+        .snapshots()
+        .map(
+          (doc) => doc.exists
+              ? CommunityConference.fromMap(doc.data()!, doc.id)
+              : null,
+        );
+  }
+
   /// Get upcoming events that the user is interested in, sorted by date
   Stream<List<CommunityConference>> getUserInterestedUpcomingEvents(
     String userId, {

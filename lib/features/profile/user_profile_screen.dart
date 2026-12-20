@@ -1,15 +1,24 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'edit_profile_screen.dart';
-import '../../core/widgets/avatar.dart';
-import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
-import '../chat/data/message_service.dart';
-import '../chat/chat_screen.dart'; // Import for navigation
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-class UserProfileScreen extends StatelessWidget {
+import '../../core/ui/brand.dart';
+import '../../core/ui/buttons.dart';
+import '../../core/ui/cards.dart';
+import '../../core/ui/chips.dart';
+import '../../core/ui/tokens.dart';
+import '../../core/ui/type.dart';
+import '../../core/users/user_cache.dart';
+import '../chat/chat_screen.dart';
+import '../chat/data/message_service.dart';
+import '../presence/presence.dart';
+import '../presence/user_avatar.dart';
+import 'edit_profile_screen.dart';
+
+class UserProfileScreen extends StatefulWidget {
   final String userId;
-  final String? userName; // Optimization if we have it
-  final String? photoUrl; // Optimization if we have it
+  final String? userName; // Shown while the profile loads
+  final String? photoUrl;
 
   const UserProfileScreen({
     super.key,
@@ -19,187 +28,168 @@ class UserProfileScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A1929),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+  State<UserProfileScreen> createState() => _UserProfileScreenState();
+}
+
+class _UserProfileScreenState extends State<UserProfileScreen> {
+  bool _opening = false;
+
+  bool get _mine => widget.userId == FirebaseAuth.instance.currentUser?.uid;
+
+  Future<void> _message(String name, String username, String photo) async {
+    setState(() => _opening = true);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final chatId = await MessageService().getOrCreateChat(
+        otherUserId: widget.userId,
+        otherUserName: name,
+        otherUserPhotoUrl: photo,
+        otherUsername: username,
+      );
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            chatId: chatId,
+            otherUserId: widget.userId,
+            otherUserName: name,
+            otherUserPhotoUrl: photo,
+          ),
         ),
-      ),
-      extendBodyBehindAppBar: true,
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not open chat: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Scaffold(
+      backgroundColor: c.background,
       body: UserBuilder(
-        userId: userId,
+        userId: widget.userId,
         builder: (context, data) {
           if (data == null) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF2196F3)),
+            return Stack(
+              children: [
+                const Center(child: CircularProgressIndicator()),
+                _backButton(context),
+              ],
             );
           }
-
-          final name = data['name'] ?? userName ?? 'Unknown';
-          final username = data['username'] ?? '';
-          final bio = data['bio'] ?? 'No bio yet';
-          final photo = data['photoUrl'] ?? photoUrl ?? '';
-          final email = data['email'] ?? '';
-
-          return SingleChildScrollView(
-            child: Column(
-              children: [
-                // Header with large photo
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.only(top: 100, bottom: 40),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF1A2332), Color(0xFF0A1929)],
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      Hero(
-                        tag: 'avatar_$userId',
-                        child: Avatar(name: name, photoUrl: photo, radius: 70),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      if (username.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          '@$username',
-                          style: TextStyle(
-                            color: Colors.blue.shade400,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-
-                // Info Section
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildInfoTile('Bio', bio, Icons.info_outline),
-                      if (email.isNotEmpty)
-                        _buildInfoTile('Email', email, Icons.email_outlined),
-
-                      const SizedBox(height: 40),
-
-                      // Message Button
-                      if (userId == FirebaseAuth.instance.currentUser?.uid)
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => const EditProfileScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.edit),
-                          label: const Text('Edit Profile'),
-                        )
-                      else
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton.icon(
-                            onPressed: () async {
-                              final chatId = await MessageService()
-                                  .getOrCreateChat(
-                                    otherUserId: userId,
-                                    otherUserName: name,
-                                    otherUserPhotoUrl: photo,
-                                    otherUsername: username,
-                                  );
-
-                              // Check if mounted
-                              if (!context.mounted) return;
-
-                              // Navigate to chat
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => ChatScreen(
-                                    chatId: chatId,
-                                    otherUserId: userId,
-                                    otherUserName: name,
-                                    otherUserPhotoUrl: photo,
-                                  ),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.message),
-                            label: const Text('Send Message'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2196F3),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
+          final name = data['name'] as String? ?? widget.userName ?? 'Unknown';
+          final username = data['username'] as String? ?? '';
+          final bio = data['bio'] as String? ?? '';
+          final photo = data['photoUrl'] as String? ?? widget.photoUrl ?? '';
+          return _page(context, name, username, bio, photo);
         },
       ),
     );
   }
 
-  Widget _buildInfoTile(String title, String content, IconData icon) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1A2332),
-        borderRadius: BorderRadius.circular(12),
+  Widget _backButton(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: AppIconButton(
+        icon: LucideIcons.chevronLeft,
+        label: 'Back',
+        onPressed: () => Navigator.pop(context),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: Colors.grey[400], size: 22),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: Colors.grey[500],
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+    ),
+  );
+
+  Widget _page(
+    BuildContext context,
+    String name,
+    String username,
+    String bio,
+    String photo,
+  ) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // The cover: shapes at the edges, the avatar below them.
+            SizedBox(
+              height: 190,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: Container(color: c.ink, child: const HeroShapes()),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  content,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
-                ),
-              ],
+                  Positioned(
+                    left: 20,
+                    bottom: -42,
+                    child: UserAvatar(
+                      userId: widget.userId,
+                      name: name,
+                      photoUrl: photo,
+                      size: 84,
+                      ringColor: c.background,
+                    ),
+                  ),
+                  _backButton(context),
+                ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 54, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: text.headlineMedium),
+                  if (username.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      '@$username',
+                      style: AppType.mono(13.5).copyWith(color: c.textMuted),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  PresenceText(userId: widget.userId),
+                  const SizedBox(height: 20),
+                  if (_mine)
+                    AppButton(
+                      label: 'Edit profile',
+                      icon: LucideIcons.pencil,
+                      kind: AppButtonKind.outline,
+                      expand: true,
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const EditProfileScreen(),
+                        ),
+                      ),
+                    )
+                  else
+                    AppButton(
+                      label: 'Message',
+                      icon: LucideIcons.messageCircle,
+                      expand: true,
+                      loading: _opening,
+                      onPressed: () => _message(name, username, photo),
+                    ),
+                  if (bio.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const SectionLabel('About'),
+                    const SizedBox(height: 8),
+                    AppCard(child: Text(bio, style: text.bodyMedium)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

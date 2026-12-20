@@ -1,13 +1,42 @@
-import '../../../core/widgets/avatar.dart';
-import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../core/ui/avatar.dart';
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/cards.dart';
+import '../../../core/ui/chips.dart';
+import '../../../core/ui/tokens.dart';
+import '../../../core/ui/type.dart';
 import '../../auth/models/user_model.dart';
 import '../../chat/chat_screen.dart';
-import '../../chat/data/message_service.dart';
 import '../../chat/create_group_screen.dart';
+import '../../chat/data/message_service.dart';
 import '../data/user_search.dart';
 
+/// What the footer button does for a number of selected people.
+({String label, bool enabled}) selectionAction({
+  required int selected,
+  required bool addingToGroup,
+}) {
+  if (addingToGroup) {
+    return (
+      label: selected == 0
+          ? 'Select people to add'
+          : 'Add $selected ${selected == 1 ? 'member' : 'members'}',
+      enabled: selected > 0,
+    );
+  }
+  return switch (selected) {
+    0 => (label: 'Select people', enabled: false),
+    1 => (label: 'Open chat', enabled: true),
+    _ => (label: 'Next: create group ($selected)', enabled: true),
+  };
+}
+
+/// New chat: pick one person for a direct chat, or several for a group.
 class UserSearchScreen extends StatefulWidget {
+  /// Adding members to an existing group instead of starting a chat.
   final bool isSelectionMode;
   final List<String>? excludedUserIds;
   final Function(List<UserModel>)? onUsersSelected;
@@ -24,436 +53,258 @@ class UserSearchScreen extends StatefulWidget {
 }
 
 class _UserSearchScreenState extends State<UserSearchScreen> {
-  final TextEditingController _searchController = TextEditingController();
-  List<UserModel> _searchResults = [];
-  bool _isSearching = false;
-  bool _hasSearched = false;
-
-  // Multi-select mode
-  late bool _isMultiSelectMode;
-  final Set<String> _selectedUserIds = {};
-  final Map<String, UserModel> _selectedUsers = {};
-
-  @override
-  void initState() {
-    super.initState();
-    _isMultiSelectMode = widget.isSelectionMode;
-  }
+  final _search = TextEditingController();
+  List<UserModel> _results = [];
+  bool _searching = false;
+  bool _searched = false;
+  bool _opening = false;
+  final Map<String, UserModel> _selected = {};
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _search.dispose();
     super.dispose();
   }
 
-  void _toggleMultiSelect() {
-    // If in selection mode, don't allow toggling off multi-select purely
-    if (widget.isSelectionMode) return;
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
 
+  void _toggle(UserModel user) {
     setState(() {
-      _isMultiSelectMode = !_isMultiSelectMode;
-      if (!_isMultiSelectMode) {
-        _selectedUserIds.clear();
-        _selectedUsers.clear();
-      }
+      if (_selected.remove(user.id) == null) _selected[user.id] = user;
     });
   }
 
-  void _toggleUserSelection(UserModel user) {
-    setState(() {
-      if (_selectedUserIds.contains(user.id)) {
-        _selectedUserIds.remove(user.id);
-        _selectedUsers.remove(user.id);
-      } else {
-        _selectedUserIds.add(user.id);
-        _selectedUsers[user.id] = user;
-      }
-    });
-  }
-
-  Future<void> _searchUsers(String query) async {
+  Future<void> _find(String query) async {
     if (query.trim().isEmpty) {
-      setState(() {
-        _searchResults = [];
-        _hasSearched = false;
+      return setState(() {
+        _results = [];
+        _searched = false;
       });
-      return;
     }
-
     setState(() {
-      _isSearching = true;
-      _hasSearched = true;
+      _searching = true;
+      _searched = true;
     });
-
     try {
-      final currentUserId = FirebaseAuth.instance.currentUser?.uid;
-      final excludedIds = widget.excludedUserIds ?? [];
-      final results = (await searchUsers(query))
-          .where((u) => u.id != currentUserId && !excludedIds.contains(u.id))
-          .toList();
+      final me = FirebaseAuth.instance.currentUser?.uid;
+      final excluded = widget.excludedUserIds ?? [];
+      final found = (await searchUsers(
+        query,
+      )).where((u) => u.id != me && !excluded.contains(u.id)).toList();
       // A newer query may have started meanwhile.
-      if (!mounted || query != _searchController.text) return;
-
+      if (!mounted || query != _search.text) return;
       setState(() {
-        _searchResults = results;
-        _isSearching = false;
+        _results = found;
+        _searching = false;
       });
     } catch (e) {
-      setState(() {
-        _isSearching = false;
-      });
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Search error: $e')));
-      }
+      if (mounted) setState(() => _searching = false);
+      _say('Search error: $e');
     }
   }
 
-  Future<void> _startChat(UserModel user) async {
+  Future<void> _openChat(UserModel user) async {
+    setState(() => _opening = true);
     try {
-      // Show loading indicator
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Opening chat...')));
-      }
-
-      // Import MessageService
-      final messageService = MessageService();
-
-      // Get or create chat
-      final chatId = await messageService.getOrCreateChat(
+      final chatId = await MessageService().getOrCreateChat(
         otherUserId: user.id,
         otherUserName: user.name,
         otherUserPhotoUrl: user.photoUrl,
         otherUsername: user.username,
       );
-
-      // Navigate to chat screen
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ChatScreen(
-              chatId: chatId,
-              otherUserId: user.id,
-              otherUserName: user.name,
-              otherUserPhotoUrl: user.photoUrl,
-            ),
+      if (!mounted) return;
+      // Replaces this screen: back from the chat returns to the list.
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ChatScreen(
+            chatId: chatId,
+            otherUserId: user.id,
+            otherUserName: user.name,
+            otherUserPhotoUrl: user.photoUrl,
           ),
-        );
-      }
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error: $e')));
-      }
+      _say('Error: $e');
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  void _next() {
+    final people = _selected.values.toList();
+    if (widget.isSelectionMode) {
+      widget.onUsersSelected?.call(people);
+      Navigator.pop(context);
+    } else if (people.length == 1) {
+      _openChat(people.single);
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CreateGroupScreen(selectedUsers: {..._selected}),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    final action = selectionAction(
+      selected: _selected.length,
+      addingToGroup: widget.isSelectionMode,
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFF0A1929),
+      backgroundColor: c.surface,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0A1929),
-        title: Text(
-          _isMultiSelectMode
-              ? '${_selectedUserIds.length} selected'
-              : 'Find Users',
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          tooltip: 'Close',
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(LucideIcons.x),
         ),
-        elevation: 0,
-        actions: [
-          if (!widget.isSelectionMode)
-            IconButton(
-              icon: Icon(
-                _isMultiSelectMode ? Icons.close : Icons.group_add,
-                color: Colors.white,
-              ),
-              onPressed: _toggleMultiSelect,
-              tooltip: _isMultiSelectMode ? 'Cancel' : 'Select Multiple',
-            ),
-        ],
+        title: Text(
+          widget.isSelectionMode ? 'Add people' : 'New chat',
+          style: text.titleLarge,
+        ),
       ),
       body: Column(
         children: [
-          // Search Bar
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
             child: TextField(
-              controller: _searchController,
-              style: const TextStyle(color: Colors.white),
+              controller: _search,
+              autofocus: true,
+              onChanged: _find,
               decoration: InputDecoration(
-                hintText: 'Search by @username or name',
-                hintStyle: TextStyle(color: Colors.grey[500]),
-                prefixIcon: const Icon(Icons.search, color: Color(0xFF2196F3)),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: Colors.grey),
+                hintText: 'Search by name or username',
+                prefixIcon: const Icon(LucideIcons.search, size: 20),
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear',
+                        icon: const Icon(LucideIcons.x, size: 18),
                         onPressed: () {
-                          _searchController.clear();
-                          _searchUsers('');
+                          _search.clear();
+                          _find('');
                         },
-                      )
-                    : null,
-                filled: true,
-                fillColor: const Color(0xFF1A2332),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: Color(0xFF2196F3),
-                    width: 2,
-                  ),
-                ),
+                      ),
               ),
-              onChanged: (value) {
-                // Debounce search
-                Future.delayed(const Duration(milliseconds: 500), () {
-                  if (_searchController.text == value) {
-                    _searchUsers(value);
-                  }
-                });
-              },
-              onSubmitted: _searchUsers,
             ),
           ),
-
-          // Search Results
-          Expanded(
-            child: _isSearching
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF2196F3)),
-                  )
-                : _hasSearched && _searchResults.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.person_search,
-                          size: 80,
-                          color: Colors.grey[700],
+          if (_selected.isNotEmpty)
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                children: [
+                  for (final user in _selected.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InputChip(
+                        label: Text(user.name),
+                        avatar: AppAvatar(
+                          name: user.name,
+                          seed: user.id,
+                          photoUrl: user.photoUrl,
+                          size: 24,
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No users found',
-                          style: TextStyle(
-                            color: Colors.grey[400],
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Try searching with a different username',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                        deleteButtonTooltipMessage: 'Remove ${user.name}',
+                        onDeleted: () => _toggle(user),
+                      ),
                     ),
-                  )
-                : !_hasSearched
-                ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.people_alt_outlined,
-                          size: 80,
-                          color: Colors.grey[700],
-                          key: const Key('search_icon'),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Search for users',
-                          style: TextStyle(
-                            color: Colors.grey[400],
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Enter a username or name above',
-                          style: TextStyle(
-                            color: Colors.grey[600],
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
+                ],
+              ),
+            ),
+          Expanded(child: _list(context)),
+          Container(
+            decoration: BoxDecoration(
+              color: c.surface,
+              border: Border(top: BorderSide(color: c.divider)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!widget.isSelectionMode)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Pick one person for a direct chat, or 2+ for a group',
+                        textAlign: TextAlign.center,
+                        style: text.bodySmall,
+                      ),
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _searchResults.length,
-                    itemBuilder: (context, index) {
-                      final user = _searchResults[index];
-                      final isSelected = _selectedUserIds.contains(user.id);
-
-                      return Card(
-                        color: isSelected
-                            ? const Color(0xFF1E3A5F)
-                            : const Color(0xFF1A2332),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: isSelected
-                              ? const BorderSide(
-                                  color: Color(0xFF2196F3),
-                                  width: 2,
-                                )
-                              : BorderSide.none,
-                        ),
-                        child: ListTile(
-                          onTap: _isMultiSelectMode
-                              ? () => _toggleUserSelection(user)
-                              : () => _startChat(user),
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          leading: _isMultiSelectMode
-                              ? Checkbox(
-                                  value: isSelected,
-                                  onChanged: (bool? value) {
-                                    _toggleUserSelection(user);
-                                  },
-                                  activeColor: const Color(0xFF2196F3),
-                                )
-                              : Avatar(
-                                  name: user.name,
-                                  photoUrl: user.photoUrl,
-                                  radius: 28,
-                                ),
-                          title: Text(
-                            user.name,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16,
-                            ),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 4),
-                              Text(
-                                '@${user.username}',
-                                style: TextStyle(
-                                  color: Colors.grey[400],
-                                  fontSize: 14,
-                                ),
-                              ),
-                              if (user.bio.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  user.bio,
-                                  style: TextStyle(
-                                    color: Colors.grey[500],
-                                    fontSize: 13,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ],
-                          ),
-                          trailing: _isMultiSelectMode
-                              ? null
-                              : ElevatedButton(
-                                  onPressed: () => _startChat(user),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2196F3),
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 8,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                  ),
-                                  child: const Text('Chat'),
-                                ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: _isMultiSelectMode && _selectedUserIds.isNotEmpty
-          ? Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A2332),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 8,
-                    offset: const Offset(0, -2),
+                  AppButton(
+                    label: action.label,
+                    expand: true,
+                    loading: _opening,
+                    onPressed: action.enabled ? _next : null,
                   ),
                 ],
               ),
-              child: SafeArea(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    // Min 2 users logic only for creating group, not for adding participants
-                    if (!widget.isSelectionMode &&
-                        _selectedUserIds.length < 2) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Select at least 2 users for a group'),
-                        ),
-                      );
-                      return;
-                    }
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                    if (widget.isSelectionMode) {
-                      if (widget.onUsersSelected != null) {
-                        widget.onUsersSelected!(_selectedUsers.values.toList());
-                      }
-                      Navigator.pop(context);
-                    } else {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              CreateGroupScreen(selectedUsers: _selectedUsers),
-                        ),
-                      );
-                    }
-                  },
-                  icon: Icon(
-                    widget.isSelectionMode
-                        ? Icons.add_circle_outline
-                        : Icons.group,
-                  ),
-                  label: Text(
-                    widget.isSelectionMode
-                        ? 'Add ${_selectedUserIds.length} Members'
-                        : 'Create Group (${_selectedUserIds.length} members)',
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196F3),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          : null,
+  Widget _list(BuildContext context) {
+    final c = context.colors;
+    if (_searching) return const Center(child: CircularProgressIndicator());
+    if (!_searched) {
+      return const EmptyState(
+        icon: LucideIcons.users,
+        message: 'Search for people by name or @username',
+      );
+    }
+    if (_results.isEmpty) {
+      return const EmptyState(
+        icon: LucideIcons.searchX,
+        message: 'No users found. Try a different name.',
+      );
+    }
+    return ListView(
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+          child: SectionLabel('Results'),
+        ),
+        for (final user in _results)
+          CheckboxListTile(
+            value: _selected.containsKey(user.id),
+            onChanged: (_) => _toggle(user),
+            controlAffinity: ListTileControlAffinity.trailing,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            secondary: AppAvatar(
+              name: user.name,
+              seed: user.id,
+              photoUrl: user.photoUrl,
+              size: 44,
+            ),
+            title: Text(
+              user.name,
+              style: AppType.body(15, weight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              '@${user.username}',
+              style: AppType.mono(12.5).copyWith(color: c.textMuted),
+            ),
+          ),
+      ],
     );
   }
 }

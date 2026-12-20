@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
+import 'core/ui/gallery.dart';
 import 'features/auth/auth_gate.dart';
 import 'features/auth/data/auth_service.dart';
 import 'features/auth/login_screen.dart';
@@ -14,6 +16,12 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // flutter run --dart-define=UI_GALLERY=true: the components, no sign-in.
+  if (kDebugMode && const bool.fromEnvironment('UI_GALLERY') ||
+      const bool.fromEnvironment('UI_GALLERY_RELEASE')) {
+    runApp(const UiGalleryApp());
+    return;
+  }
   // flutter run --dart-define=USE_EMULATORS=true
   const emulators = bool.fromEnvironment('USE_EMULATORS');
   final options = DefaultFirebaseOptions.currentPlatform;
