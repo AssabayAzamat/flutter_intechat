@@ -70,7 +70,14 @@ export default async function handler(req, res) {
       }),
     },
   );
-  if (!response.ok) return res.status(502).json({ error: 'model error' });
+  if (!response.ok) {
+    // Google's status name says what is wrong without echoing the request.
+    const reason = (await response.json().catch(() => null))?.error?.status;
+    console.error('Gemini', model, response.status, reason);
+    return res
+      .status(502)
+      .json({ error: 'model error', upstream: response.status, reason });
+  }
   const data = await response.json();
   const reply = data.candidates?.[0]?.content?.parts
     ?.map((p) => p.text ?? '')
