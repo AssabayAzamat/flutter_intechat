@@ -1,4 +1,7 @@
 {
   "type": "module",
-  "dependencies": { "@anthropic-ai/sdk": "^1.23.0" }
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "livekit-server-sdk": "^2.21.0"
+  }
 }

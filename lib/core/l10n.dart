@@ -72,6 +72,17 @@ const _ru = {
   'Solved': 'Решено',
   'Mark as solved': 'Отметить решённым',
   'Reply': 'Ответить',
+  'Lounges': 'Голосовые комнаты',
+  'New lounge': 'Новая комната',
+  'Leave': 'Выйти',
+  'Close': 'Закрыть',
+  'Try again': 'Повторить',
+  'Calling…': 'Вызов…',
+  'Connecting…': 'Подключение…',
+  'Connected': 'На связи',
+  'is calling': 'звонит',
+  'Accept': 'Принять',
+  'Decline': 'Отклонить',
 };
 
 const _kk = {
@@ -137,6 +148,17 @@ const _kk = {
   'Solved': 'Шешілді',
   'Mark as solved': 'Шешілді деп белгілеу',
   'Reply': 'Жауап беру',
+  'Lounges': 'Дауыстық бөлмелер',
+  'New lounge': 'Жаңа бөлме',
+  'Leave': 'Шығу',
+  'Close': 'Жабу',
+  'Try again': 'Қайталау',
+  'Calling…': 'Қоңырау…',
+  'Connecting…': 'Қосылуда…',
+  'Connected': 'Байланыста',
+  'is calling': 'қоңырау шалып жатыр',
+  'Accept': 'Қабылдау',
+  'Decline': 'Қабылдамау',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

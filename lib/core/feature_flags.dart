@@ -6,10 +6,10 @@ library;
 const kEnableFeed = true;
 
 /// Voice lounges.
-const kEnableLounges = false;
+const kEnableLounges = true;
 
 /// Calls and screen sharing inside the app.
-const kEnableInAppCalls = false;
+const kEnableInAppCalls = true;
 
 /// Threads and "Solved" answers.
 const kEnableThreads = true;
