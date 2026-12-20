@@ -1,10 +1,11 @@
+import '../../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'auth/models/user_model.dart';
-import 'chat/chat_screen.dart';
-import 'chat/data/message_service.dart';
-import 'chat/create_group_screen.dart';
-import 'search/user_search.dart';
+import '../../auth/models/user_model.dart';
+import '../../chat/chat_screen.dart';
+import '../../chat/data/message_service.dart';
+import '../../chat/create_group_screen.dart';
+import '../data/user_search.dart';
 
 class UserSearchScreen extends StatefulWidget {
   final bool isSelectionMode;
@@ -30,8 +31,8 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 
   // Multi-select mode
   late bool _isMultiSelectMode;
-  Set<String> _selectedUserIds = {};
-  Map<String, UserModel> _selectedUsers = {};
+  final Set<String> _selectedUserIds = {};
+  final Map<String, UserModel> _selectedUsers = {};
 
   @override
   void initState() {
@@ -138,9 +139,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
               chatId: chatId,
               otherUserId: user.id,
               otherUserName: user.name,
-              otherUserPhotoUrl: user.photoUrl.isNotEmpty
-                  ? user.photoUrl
-                  : 'https://i.pravatar.cc/150?img=${user.id.hashCode % 70}',
+              otherUserPhotoUrl: user.photoUrl,
             ),
           ),
         );
@@ -329,14 +328,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                   },
                                   activeColor: const Color(0xFF2196F3),
                                 )
-                              : CircleAvatar(
+                              : Avatar(
+                                  name: user.name,
+                                  photoUrl: user.photoUrl,
                                   radius: 28,
-                                  backgroundImage: user.photoUrl.isNotEmpty
-                                      ? NetworkImage(user.photoUrl)
-                                      : NetworkImage(
-                                              'https://i.pravatar.cc/150?img=${user.id.hashCode % 70}',
-                                            )
-                                            as ImageProvider,
                                 ),
                           title: Text(
                             user.name,
@@ -402,7 +397,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                 color: const Color(0xFF1A2332),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 8,
                     offset: const Offset(0, -2),
                   ),

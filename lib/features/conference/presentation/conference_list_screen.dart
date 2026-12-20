@@ -18,6 +18,7 @@ class ConferenceListScreen extends StatefulWidget {
 
 class _ConferenceListScreenState extends State<ConferenceListScreen> {
   final ConferenceService _conferenceService = ConferenceService();
+  late final _conferences = _conferenceService.getConferences();
   late String _selectedCategory = widget.initialCategory ?? 'All';
   final List<String> _categories = ['All', ...conferenceCategories];
 
@@ -90,7 +91,7 @@ class _ConferenceListScreenState extends State<ConferenceListScreen> {
 
           Expanded(
             child: StreamBuilder<List<CommunityConference>>(
-              stream: _conferenceService.getConferences(),
+              stream: _conferences,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(child: Text('Error: ${snapshot.error}'));

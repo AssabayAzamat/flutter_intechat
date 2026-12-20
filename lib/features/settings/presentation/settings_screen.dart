@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:provider/provider.dart';
 import '../../auth/data/auth_service.dart';
-import 'profile_screen.dart';
-import 'package:it_hub/features/settings/change_password_screen.dart';
+import '../../profile/edit_profile_screen.dart';
+import 'package:it_hub/features/settings/presentation/change_password_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -106,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Colors.red.shade400.withOpacity(0.5),
+                color: Colors.red.shade400.withValues(alpha: 0.5),
                 width: 1.5,
               ),
             ),
@@ -174,13 +174,16 @@ class SettingsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF1A2332),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withOpacity(0.05), width: 1),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.05),
+          width: 1,
+        ),
       ),
       child: ListTile(
         leading: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFF2196F3).withOpacity(0.1),
+            color: const Color(0xFF2196F3).withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(icon, color: const Color(0xFF2196F3), size: 20),
@@ -235,7 +238,7 @@ class SettingsScreen extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(
-              backgroundColor: Colors.red.shade400.withOpacity(0.1),
+              backgroundColor: Colors.red.shade400.withValues(alpha: 0.1),
             ),
             child: Text(
               'Sign Out',

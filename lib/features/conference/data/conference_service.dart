@@ -41,6 +41,20 @@ class ConferenceService {
         });
   }
 
+  /// Categories of every event the user marked, past ones included.
+  Stream<List<String>> markedCategories(String userId) {
+    return _firestore
+        .collection('community_conferences')
+        .where('interestedUserIds', arrayContains: userId)
+        .snapshots()
+        .map(
+          (snapshot) => [
+            for (final doc in snapshot.docs)
+              doc.data()['category'] as String? ?? '',
+          ],
+        );
+  }
+
   Future<void> toggleInterest(String conferenceId) async {
     final userId = _auth.currentUser!.uid;
     final docRef = _firestore

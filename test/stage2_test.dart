@@ -6,7 +6,7 @@ import 'package:it_hub/features/ai_advisor/data/recommendation.dart';
 import 'package:it_hub/features/channels/models/channel_model.dart';
 import 'package:it_hub/features/chat/models/chat_model.dart';
 import 'package:it_hub/features/presence/presence.dart';
-import 'package:it_hub/features/search/user_search.dart';
+import 'package:it_hub/features/search/data/user_search.dart';
 
 void main() {
   final now = DateTime(2026, 6, 1, 12);

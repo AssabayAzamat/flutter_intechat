@@ -1,7 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'edit_profile_screen.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'data/message_service.dart';
-import 'chat_screen.dart'; // Import for navigation
+import '../chat/data/message_service.dart';
+import '../chat/chat_screen.dart'; // Import for navigation
 
 class UserProfileScreen extends StatelessWidget {
   final String userId;
@@ -28,28 +31,20 @@ class UserProfileScreen extends StatelessWidget {
         ),
       ),
       extendBodyBehindAppBar: true,
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('users')
-            .doc(userId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
+      body: UserBuilder(
+        userId: userId,
+        builder: (context, data) {
+          if (data == null) {
             return const Center(
               child: CircularProgressIndicator(color: Color(0xFF2196F3)),
             );
           }
 
-          final data = snapshot.data?.data() as Map<String, dynamic>?;
-          final name = data?['name'] ?? userName ?? 'Unknown';
-          final username = data?['username'] ?? '';
-          final bio = data?['bio'] ?? 'No bio yet';
-          final photo = data?['photoUrl'] ?? photoUrl ?? '';
-          final email = data?['email'] ?? '';
+          final name = data['name'] ?? userName ?? 'Unknown';
+          final username = data['username'] ?? '';
+          final bio = data['bio'] ?? 'No bio yet';
+          final photo = data['photoUrl'] ?? photoUrl ?? '';
+          final email = data['email'] ?? '';
 
           return SingleChildScrollView(
             child: Column(
@@ -69,23 +64,7 @@ class UserProfileScreen extends StatelessWidget {
                     children: [
                       Hero(
                         tag: 'avatar_$userId',
-                        child: CircleAvatar(
-                          radius: 70,
-                          backgroundColor: const Color(0xFF2C3E50),
-                          backgroundImage: photo.isNotEmpty
-                              ? NetworkImage(photo)
-                              : null,
-                          child: photo.isEmpty
-                              ? Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: const TextStyle(
-                                    fontSize: 60,
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                )
-                              : null,
-                        ),
+                        child: Avatar(name: name, photoUrl: photo, radius: 70),
                       ),
                       const SizedBox(height: 24),
                       Text(
@@ -124,46 +103,58 @@ class UserProfileScreen extends StatelessWidget {
                       const SizedBox(height: 40),
 
                       // Message Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final chatId = await MessageService()
-                                .getOrCreateChat(
-                                  otherUserId: userId,
-                                  otherUserName: name,
-                                  otherUserPhotoUrl: photo,
-                                  otherUsername: username,
-                                );
+                      if (userId == FirebaseAuth.instance.currentUser?.uid)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const EditProfileScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit),
+                          label: const Text('Edit Profile'),
+                        )
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final chatId = await MessageService()
+                                  .getOrCreateChat(
+                                    otherUserId: userId,
+                                    otherUserName: name,
+                                    otherUserPhotoUrl: photo,
+                                    otherUsername: username,
+                                  );
 
-                            // Check if mounted
-                            if (!context.mounted) return;
+                              // Check if mounted
+                              if (!context.mounted) return;
 
-                            // Navigate to chat
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChatScreen(
-                                  chatId: chatId,
-                                  otherUserId: userId,
-                                  otherUserName: name,
-                                  otherUserPhotoUrl: photo,
+                              // Navigate to chat
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ChatScreen(
+                                    chatId: chatId,
+                                    otherUserId: userId,
+                                    otherUserName: name,
+                                    otherUserPhotoUrl: photo,
+                                  ),
                                 ),
+                              );
+                            },
+                            icon: const Icon(Icons.message),
+                            label: const Text('Send Message'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF2196F3),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.message),
-                          label: const Text('Send Message'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2196F3),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

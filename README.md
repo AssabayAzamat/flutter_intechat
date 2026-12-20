@@ -45,3 +45,29 @@ environment variables (then redeploy).
 
 Once Firebase Storage is enabled, let the website read files:
 `gsutil cors set storage.cors.json gs://intechat-47c5e.firebasestorage.app`
+
+## Release signing (Android)
+
+Create a keystore once and keep a backup: updates must be signed with it.
+
+```
+keytool -genkey -v -keystore ~/intechat.jks -keyalg RSA -keysize 2048 -validity 10000 -alias intechat
+```
+
+Then create `android/key.properties` (ignored by git):
+
+```
+storeFile=/full/path/to/intechat.jks
+storePassword=...
+keyAlias=intechat
+keyPassword=...
+```
+
+## Layout
+
+```
+lib/core/            theme, shared widgets, media, caching, paging
+lib/features/<name>/ screens; `data/` holds the Firestore code
+api/                 serverless AI proxy (Vercel)
+firestore-tests/     security rules tests
+```

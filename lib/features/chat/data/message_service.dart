@@ -2,7 +2,22 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/media/attachment.dart';
 import '../../../core/media/upload_service.dart';
+import '../../../core/users/user_cache.dart';
 import '../models/chat_model.dart';
+
+typedef ChatState = ({List<String>? participants, int unread});
+
+/// Admins after [leaving] is gone. A group is never left without one: the
+/// longest-standing member takes over.
+List<String> succeedAdmins(
+  List<String> admins,
+  List<String> remaining,
+  String leaving,
+) {
+  final left = admins.where((id) => id != leaving).toList();
+  if (left.isEmpty && remaining.isNotEmpty) left.add(remaining.first);
+  return left;
+}
 
 class MessageService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -62,17 +77,16 @@ class MessageService {
     required String chatId,
     String text = '',
     Attachment? attachment,
+    List<String>? participants,
   }) async {
     final currentUserId = _auth.currentUser!.uid;
     final chatRef = _firestore.collection('chats').doc(chatId);
 
-    final userData =
-        (await _firestore.collection('users').doc(currentUserId).get())
-            .data() ??
-        {};
-    final participants = List<String>.from(
-      (await chatRef.get()).data()?['participants'] ?? [],
-    );
+    final userData = await UserCache.instance.get(currentUserId) ?? {};
+    // An open chat already knows its members; otherwise read them.
+    final members =
+        participants ??
+        List<String>.from((await chatRef.get()).data()?['participants'] ?? []);
 
     final batch = _firestore.batch();
     batch.set(chatRef.collection('messages').doc(), {
@@ -87,22 +101,24 @@ class MessageService {
     batch.update(chatRef, {
       'lastMessage': messagePreview(text, attachment?.type),
       'lastMessageTime': FieldValue.serverTimestamp(),
-      for (final id in participants)
+      for (final id in members)
         if (id != currentUserId) 'unread.$id': FieldValue.increment(1),
     });
     await batch.commit();
   }
 
-  /// Unread messages waiting for the current user in one chat.
-  Stream<int> unreadStream(String chatId) {
+  /// Members of one chat and how many messages wait for the current user.
+  Stream<ChatState> chatStream(String chatId) {
     final currentUserId = _auth.currentUser!.uid;
-    return _firestore
-        .collection('chats')
-        .doc(chatId)
-        .snapshots()
-        .map(
-          (doc) => (doc.data()?['unread']?[currentUserId] as num? ?? 0).toInt(),
-        );
+    return _firestore.collection('chats').doc(chatId).snapshots().map((doc) {
+      final data = doc.data();
+      return (
+        participants: data == null
+            ? null
+            : List<String>.from(data['participants'] ?? []),
+        unread: (data?['unread']?[currentUserId] as num? ?? 0).toInt(),
+      );
+    });
   }
 
   Future<void> markRead(String chatId) async {
@@ -111,21 +127,11 @@ class MessageService {
     });
   }
 
-  // Get messages stream for a chat
-  Stream<List<ChatMessage>> getMessagesStream(String chatId) {
-    return _firestore
-        .collection('chats')
-        .doc(chatId)
-        .collection('messages')
-        .orderBy('timestamp', descending: true)
-        .snapshots()
-        .map((snapshot) {
-          return snapshot.docs.map((doc) {
-            final data = doc.data();
-            return ChatMessage.fromMap(data, doc.id);
-          }).toList();
-        });
-  }
+  CollectionReference<Map<String, dynamic>> messages(String chatId) =>
+      _firestore.collection('chats').doc(chatId).collection('messages');
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> chatDocStream(String chatId) =>
+      _firestore.collection('chats').doc(chatId).snapshots();
 
   // Get user's chats stream
   Stream<List<ChatPreview>> getUserChatsStream() {
@@ -170,17 +176,18 @@ class MessageService {
     Map<String, dynamic> participantsMap = {};
 
     // Add all selected participants
-    for (String userId in participantIds) {
-      final userDoc = await _firestore.collection('users').doc(userId).get();
-
-      if (userDoc.exists) {
-        final userData = userDoc.data()!;
-        participantsMap[userId] = {
-          'name': userData['name'] ?? 'Unknown',
-          'photoUrl': userData['photoUrl'] ?? '',
-          'username': userData['username'] ?? '',
-        };
-      }
+    final docs = await Future.wait([
+      for (final id in participantIds)
+        _firestore.collection('users').doc(id).get(),
+    ]);
+    for (final userDoc in docs) {
+      if (!userDoc.exists) continue;
+      final userData = userDoc.data()!;
+      participantsMap[userDoc.id] = {
+        'name': userData['name'] ?? 'Unknown',
+        'photoUrl': userData['photoUrl'] ?? '',
+        'username': userData['username'] ?? '',
+      };
     }
 
     // Add current user
@@ -246,51 +253,37 @@ class MessageService {
     return icon.url;
   }
 
-  // Remove participant from group
+  // Remove participant from group.
+  // A batch rather than a transaction: it updates the local cache at once, so
+  // the chat leaves the list even when access to it is already gone.
   Future<void> removeParticipant({
     required String chatId,
     required String userId,
   }) async {
     final chatDoc = _firestore.collection('chats').doc(chatId);
+    final data = (await chatDoc.get()).data();
+    if (data == null || data['isGroup'] != true) return;
 
-    await _firestore.runTransaction((transaction) async {
-      final snapshot = await transaction.get(chatDoc);
-      if (!snapshot.exists) return; // Chat deleted
+    final participants = List<String>.from(data['participants'])
+      ..remove(userId);
+    final admins = List<String>.from(data['admins'] ?? []);
 
-      final data = snapshot.data()!;
-      if (data['isGroup'] != true) return;
-
-      final participants = List<String>.from(data['participants']);
-      final participantsMap = Map<String, dynamic>.from(
-        data['participantsMap'],
-      );
-      final admins = List<String>.from(data['admins'] ?? []);
-
-      // Remove from lists
-      participants.remove(userId);
-      participantsMap.remove(userId);
-      admins.remove(userId); // Also remove from admins if they were one
-
-      transaction.update(chatDoc, {
-        'participants': participants,
-        'participantsMap': participantsMap,
-        'admins': admins,
-      });
-
-      // Add system message
-      final messagesCol = chatDoc.collection('messages');
-      final newMessageRef = messagesCol.doc();
-      transaction.set(newMessageRef, {
-        'text':
-            'A participant left the group', // Or use specific name if available
-        'senderId': 'system',
-        'senderName': 'System',
-        'senderPhoto': '',
-        'timestamp': FieldValue.serverTimestamp(),
-        'read': true,
-        'isSystem': true,
-      });
+    final batch = _firestore.batch();
+    batch.update(chatDoc, {
+      'participants': FieldValue.arrayRemove([userId]),
+      'participantsMap.$userId': FieldValue.delete(),
+      'admins': succeedAdmins(admins, participants, userId),
     });
+    batch.set(chatDoc.collection('messages').doc(), {
+      'text': 'A participant left the group',
+      'senderId': 'system',
+      'senderName': 'System',
+      'senderPhoto': '',
+      'timestamp': FieldValue.serverTimestamp(),
+      'read': true,
+      'isSystem': true,
+    });
+    await batch.commit();
   }
 
   // Leave group

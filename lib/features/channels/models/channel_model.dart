@@ -57,7 +57,7 @@ class Channel {
       'description': description,
       'category': category,
       'iconEmoji': iconEmoji,
-      'colorValue': color.value,
+      'colorValue': color.toARGB32(),
       'memberIds': memberIds,
       'createdAt': Timestamp.fromDate(createdAt),
       'lastMessageText': lastMessageText,

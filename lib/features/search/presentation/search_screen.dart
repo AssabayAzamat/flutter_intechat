@@ -1,16 +1,17 @@
+import '../../../core/widgets/avatar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../auth/models/user_model.dart';
-import '../channels/data/channel_service.dart';
-import '../channels/models/channel_model.dart';
-import '../channels/presentation/channel_chat_screen.dart';
-import '../chat/user_profile_screen.dart';
-import '../conference/data/conference_service.dart';
-import '../conference/models/conference_model.dart';
-import '../conference/presentation/widgets/conference_card.dart';
-import 'user_search.dart';
+import '../../auth/models/user_model.dart';
+import '../../channels/data/channel_service.dart';
+import '../../channels/models/channel_model.dart';
+import '../../channels/presentation/channel_chat_screen.dart';
+import '../../profile/user_profile_screen.dart';
+import '../../conference/data/conference_service.dart';
+import '../../conference/models/conference_model.dart';
+import '../../conference/presentation/widgets/conference_card.dart';
+import '../data/user_search.dart';
 
 /// One search box over people, channels and events.
 class SearchScreen extends StatefulWidget {
@@ -110,14 +111,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_people.isNotEmpty) _header('People'),
         for (final user in _people)
           ListTile(
-            leading: CircleAvatar(
-              backgroundImage: user.photoUrl.isEmpty
-                  ? null
-                  : NetworkImage(user.photoUrl),
-              child: user.photoUrl.isEmpty
-                  ? Text(user.name.isEmpty ? '?' : user.name[0].toUpperCase())
-                  : null,
-            ),
+            leading: Avatar(name: user.name, photoUrl: user.photoUrl),
             title: Text(user.name),
             subtitle: Text('@${user.username}'),
             onTap: () => _open(UserProfileScreen(userId: user.id)),

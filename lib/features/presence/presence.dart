@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../../core/users/user_cache.dart';
+import 'presence_service.dart';
 
 const _heartbeat = Duration(seconds: 60);
 
@@ -28,6 +30,7 @@ class PresenceTracker extends StatefulWidget {
 
 class _PresenceTrackerState extends State<PresenceTracker>
     with WidgetsBindingObserver {
+  final _service = PresenceService();
   Timer? _timer;
 
   @override
@@ -35,7 +38,7 @@ class _PresenceTrackerState extends State<PresenceTracker>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _start();
-    _backfillSearchName();
+    _service.backfillSearchName();
   }
 
   @override
@@ -55,38 +58,10 @@ class _PresenceTrackerState extends State<PresenceTracker>
     }
   }
 
-  DocumentReference<Map<String, dynamic>>? get _me {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null) return null;
-    return FirebaseFirestore.instance.collection('users').doc(uid);
-  }
-
   void _start() {
     _timer?.cancel();
-    _beat();
-    _timer = Timer.periodic(_heartbeat, (_) => _beat());
-  }
-
-  // Best effort: a failed heartbeat must never interrupt the user.
-  Future<void> _beat() async {
-    try {
-      await _me?.update({'lastActiveAt': FieldValue.serverTimestamp()});
-    } catch (e) {
-      debugPrint('Presence update failed: $e');
-    }
-  }
-
-  // Accounts created before name search need the lowercase copy.
-  Future<void> _backfillSearchName() async {
-    try {
-      final data = (await _me?.get())?.data();
-      final name = data?['name'] as String?;
-      if (name != null && data?['nameLower'] != name.toLowerCase()) {
-        await _me?.update({'nameLower': name.toLowerCase()});
-      }
-    } catch (e) {
-      debugPrint('Search name update failed: $e');
-    }
+    _service.beat();
+    _timer = Timer.periodic(_heartbeat, (_) => _service.beat());
   }
 
   @override
@@ -104,10 +79,6 @@ class PresenceText extends StatefulWidget {
 }
 
 class _PresenceTextState extends State<PresenceText> {
-  late final _user = FirebaseFirestore.instance
-      .collection('users')
-      .doc(widget.userId)
-      .snapshots();
   late final Timer _refresh;
 
   @override
@@ -128,10 +99,10 @@ class _PresenceTextState extends State<PresenceText> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: _user,
-      builder: (context, snapshot) {
-        final lastActive = snapshot.data?.data()?['lastActiveAt'] as Timestamp?;
+    return UserBuilder(
+      userId: widget.userId,
+      builder: (context, data) {
+        final lastActive = data?['lastActiveAt'] as Timestamp?;
         final label = presenceLabel(lastActive?.toDate(), DateTime.now());
         return Text(
           label,

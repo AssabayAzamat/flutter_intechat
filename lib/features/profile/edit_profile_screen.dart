@@ -1,203 +1,11 @@
+import '../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
-import '../../auth/data/auth_service.dart';
-import '../../auth/username.dart';
-import '../../../core/media/pickers.dart';
-import '../../auth/models/user_model.dart';
+import '../auth/data/auth_service.dart';
+import '../auth/username.dart';
+import '../../core/media/pickers.dart';
+import '../auth/models/user_model.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-
-class UserProfileScreen extends StatefulWidget {
-  final UserModel? user; // If null, load current user or by userId
-  final String? userId; // NEW: ID to fetch
-  final bool isCurrentUser;
-
-  const UserProfileScreen({
-    super.key,
-    this.user,
-    this.userId,
-    this.isCurrentUser = false,
-  });
-
-  @override
-  State<UserProfileScreen> createState() => _UserProfileScreenState();
-}
-
-class _UserProfileScreenState extends State<UserProfileScreen> {
-  UserModel? _currentUserData;
-  bool _isLoading = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isCurrentUser || widget.userId != null) {
-      _loadUser();
-    }
-  }
-
-  Future<void> _loadUser() async {
-    setState(() => _isLoading = true);
-    final authService = context.read<AuthService>();
-    UserModel? user;
-
-    if (widget.isCurrentUser) {
-      user = await authService.getUserDetails();
-    } else if (widget.userId != null) {
-      // Load by ID
-      user = await authService.getUserById(widget.userId!);
-    }
-
-    if (mounted) {
-      setState(() {
-        _currentUserData = user;
-        _isLoading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Determine which user to display
-    final displayUser = widget.isCurrentUser || widget.userId != null
-        ? _currentUserData
-        : widget.user;
-
-    // Show loading if fetching
-    if ((widget.isCurrentUser || widget.userId != null) && _isLoading) {
-      return const Scaffold(
-        backgroundColor: Color(0xFF0A1929),
-        body: Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    // Fallback if no user found
-    if (displayUser == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Profile')),
-        body: const Center(child: Text('User not found')),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A1929),
-      appBar: AppBar(
-        title: Text(widget.isCurrentUser ? 'My Profile' : 'Profile'),
-        backgroundColor: const Color(0xFF0A1929),
-        foregroundColor: Colors.white,
-        actions: [
-          if (widget.isCurrentUser)
-            IconButton(
-              icon: const Icon(Icons.edit),
-              onPressed: () async {
-                // Navigate to Edit Profile and wait for result
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const EditProfileScreen()),
-                );
-                // Refresh data upon return
-                _loadUser();
-              },
-            ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            CircleAvatar(
-              radius: 60,
-              backgroundColor: const Color(0xFF2196F3),
-              child: Text(
-                displayUser.name.isNotEmpty
-                    ? displayUser.name[0].toUpperCase()
-                    : '?',
-                style: const TextStyle(fontSize: 48, color: Colors.white),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              displayUser.name,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            if (displayUser.username.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: Text(
-                  '@${displayUser.username}',
-                  style: TextStyle(color: Colors.grey.shade400, fontSize: 16),
-                ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              displayUser.email,
-              style: Theme.of(
-                context,
-              ).textTheme.bodyLarge?.copyWith(color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 32),
-
-            // Bio Section
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: const Color(0xFF1A2332),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Bio',
-                    style: TextStyle(
-                      color: Colors.grey.shade400,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    displayUser.bio.isNotEmpty
-                        ? displayUser.bio
-                        : 'No bio available',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            if (widget.isCurrentUser) ...[
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    final auth = context.read<AuthService>();
-                    Navigator.of(context).popUntil((route) => route.isFirst);
-                    auth.signOut();
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Sign Out'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red.shade300,
-                    side: BorderSide(color: Colors.red.shade300),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -403,16 +211,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           child: CircleAvatar(
                             radius: 60,
-                            backgroundImage:
+                            backgroundColor: const Color(0xFF1A2332),
+                            foregroundImage:
                                 _currentUser?.photoUrl.isNotEmpty == true
-                                ? NetworkImage(_currentUser!.photoUrl)
-                                : const NetworkImage(
-                                        'https://i.pravatar.cc/150?img=11',
-                                      )
-                                      as ImageProvider,
+                                ? cachedImage(_currentUser!.photoUrl)
+                                : null,
                             child: _isUploadingPhoto
                                 ? const CircularProgressIndicator()
-                                : null,
+                                : Text(
+                                    initials(_currentUser?.name ?? ''),
+                                    style: const TextStyle(fontSize: 36),
+                                  ),
                           ),
                         ),
                         // Camera Icon Badge

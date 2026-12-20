@@ -57,20 +57,9 @@ class _ConferenceCardState extends State<ConferenceCard>
 
   Future<void> _addToCalendar(BuildContext context) async {
     final startTime =
-        widget.conference.startTime
-            .toUtc()
-            .toIso8601String()
-            .replaceAll(RegExp(r'[:-]'), '')
-            .split('.')[0] +
-        'Z';
+        '${widget.conference.startTime.toUtc().toIso8601String().replaceAll(RegExp(r'[:-]'), '').split('.')[0]}Z';
     final endTime =
-        widget.conference.startTime
-            .add(const Duration(hours: 2))
-            .toUtc()
-            .toIso8601String()
-            .replaceAll(RegExp(r'[:-]'), '')
-            .split('.')[0] +
-        'Z';
+        '${widget.conference.startTime.add(const Duration(hours: 2)).toUtc().toIso8601String().replaceAll(RegExp(r'[:-]'), '').split('.')[0]}Z';
 
     final googleCalendarUrl = Uri.parse(
       'https://www.google.com/calendar/render?action=TEMPLATE&text=${Uri.encodeComponent(widget.conference.title)}&dates=$startTime/$endTime&details=${Uri.encodeComponent(widget.conference.description)}&location=${Uri.encodeComponent(widget.conference.meetingLink)}&sf=true&output=xml',
@@ -170,7 +159,7 @@ class _ConferenceCardState extends State<ConferenceCard>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -187,8 +176,8 @@ class _ConferenceCardState extends State<ConferenceCard>
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  platformColor.withOpacity(0.8),
-                  platformColor.withOpacity(0.4),
+                  platformColor.withValues(alpha: 0.8),
+                  platformColor.withValues(alpha: 0.4),
                   const Color(0xFF1A2332),
                 ],
               ),
@@ -207,7 +196,7 @@ class _ConferenceCardState extends State<ConferenceCard>
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
+                        color: Colors.black.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(
@@ -239,7 +228,7 @@ class _ConferenceCardState extends State<ConferenceCard>
                               borderRadius: BorderRadius.circular(20),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.red.withOpacity(0.4),
+                                  color: Colors.red.withValues(alpha: 0.4),
                                   blurRadius: 8,
                                 ),
                               ],
@@ -485,14 +474,16 @@ class _ConferenceCardState extends State<ConferenceCard>
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: Colors.red.withOpacity(
-                  0.6 + (_pulseAnimation.value - 1) * 4,
+                color: Colors.red.withValues(
+                  alpha: 0.6 + (_pulseAnimation.value - 1) * 4,
                 ),
                 width: 2.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.red.withOpacity(0.3 * _pulseAnimation.value),
+                  color: Colors.red.withValues(
+                    alpha: 0.3 * _pulseAnimation.value,
+                  ),
                   blurRadius: 12 * _pulseAnimation.value,
                   spreadRadius: 2 * _pulseAnimation.value,
                 ),

@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../../conference/data/conference_service.dart';
 import '../../conference/presentation/conference_list_screen.dart';
 import '../data/ai_service.dart';
 import '../data/recommendation.dart';
@@ -16,13 +16,9 @@ class AdvisorCard extends StatefulWidget {
 }
 
 class _AdvisorCardState extends State<AdvisorCard> {
-  final _marked = FirebaseFirestore.instance
-      .collection('community_conferences')
-      .where(
-        'interestedUserIds',
-        arrayContains: FirebaseAuth.instance.currentUser!.uid,
-      )
-      .snapshots();
+  final _marked = ConferenceService().markedCategories(
+    FirebaseAuth.instance.currentUser!.uid,
+  );
   final _aiConfigured = AiService.isConfigured();
 
   void _open(Widget screen) {
@@ -34,10 +30,7 @@ class _AdvisorCardState extends State<AdvisorCard> {
     return StreamBuilder(
       stream: _marked,
       builder: (context, snapshot) {
-        final suggestion = recommend([
-          for (final doc in snapshot.data?.docs ?? const [])
-            doc.data()['category'] as String? ?? '',
-        ]);
+        final suggestion = recommend(snapshot.data ?? const []);
         final buttonStyle = FilledButton.styleFrom(
           backgroundColor: Colors.white,
           foregroundColor: const Color(0xFF1976D2),

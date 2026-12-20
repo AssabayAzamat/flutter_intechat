@@ -102,14 +102,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           Icon(
                                 Icons.psychology_outlined,
                                 size: 80,
-                                color: const Color(0xFF2196F3).withOpacity(0.8),
+                                color: const Color(
+                                  0xFF2196F3,
+                                ).withValues(alpha: 0.8),
                               )
                               .animate(
                                 onPlay: (controller) => controller.repeat(),
                               )
                               .shimmer(
                                 duration: 2000.ms,
-                                color: Colors.cyan.withOpacity(0.3),
+                                color: Colors.cyan.withValues(alpha: 0.3),
                               ),
                     ),
                   ],
@@ -275,7 +277,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       children: [
                         Expanded(
                           child: Divider(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                             thickness: 1,
                           ),
                         ),
@@ -293,7 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         Expanded(
                           child: Divider(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.1),
                             thickness: 1,
                           ),
                         ),
@@ -303,13 +305,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     const SizedBox(height: 24),
 
                     // Google Sign-in Button
-                    Container(
+                    SizedBox(
                       height: 52,
                       child: OutlinedButton(
                         onPressed: _isLoading ? null : _handleGoogleSignIn,
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
@@ -397,7 +399,7 @@ class CircuitPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF2196F3).withOpacity(0.1)
+      ..color = const Color(0xFF2196F3).withValues(alpha: 0.1)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -422,7 +424,7 @@ class CircuitPainter extends CustomPainter {
 
     // Draw some nodes/dots
     final dotPaint = Paint()
-      ..color = const Color(0xFF2196F3).withOpacity(0.3)
+      ..color = const Color(0xFF2196F3).withValues(alpha: 0.3)
       ..style = PaintingStyle.fill;
 
     for (int i = 0; i < 20; i++) {

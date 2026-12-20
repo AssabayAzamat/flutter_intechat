@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/media/attachment.dart';
+import '../../../core/users/user_cache.dart';
 import '../models/channel_model.dart';
 
 class ChannelService {
@@ -19,7 +20,7 @@ class ChannelService {
         'description': 'AI, scripting, and backend talk.',
         'category': 'Development',
         'iconEmoji': '🐍',
-        'colorValue': const Color(0xFF9C27B0).value, // Purple
+        'colorValue': const Color(0xFF9C27B0).toARGB32(), // Purple
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -29,7 +30,7 @@ class ChannelService {
         'description': 'JS, TS, and CSS/HTML frameworks.',
         'category': 'Development',
         'iconEmoji': '🌐',
-        'colorValue': const Color(0xFF2196F3).value, // Blue
+        'colorValue': const Color(0xFF2196F3).toARGB32(), // Blue
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -39,7 +40,7 @@ class ChannelService {
         'description': 'iOS (Swift) and Android (Kotlin) talk.',
         'category': 'Development',
         'iconEmoji': '📱',
-        'colorValue': const Color(0xFFFF9800).value, // Orange
+        'colorValue': const Color(0xFFFF9800).toARGB32(), // Orange
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -50,7 +51,7 @@ class ChannelService {
         'description': 'Docker, K8s, and AWS/Azure.',
         'category': 'Infrastructure',
         'iconEmoji': '☁️',
-        'colorValue': const Color(0xFF00BCD4).value, // Cyan
+        'colorValue': const Color(0xFF00BCD4).toARGB32(), // Cyan
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -61,7 +62,7 @@ class ChannelService {
         'description': 'Users helping users debug.',
         'category': 'Community',
         'iconEmoji': '🔍',
-        'colorValue': const Color(0xFF4CAF50).value, // Green
+        'colorValue': const Color(0xFF4CAF50).toARGB32(), // Green
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -71,7 +72,7 @@ class ChannelService {
         'description': 'Latest updates in the industry.',
         'category': 'Community',
         'iconEmoji': '📰',
-        'colorValue': const Color(0xFFF44336).value, // Red
+        'colorValue': const Color(0xFFF44336).toARGB32(), // Red
         'memberIds': [],
         'createdAt': FieldValue.serverTimestamp(),
       },
@@ -80,7 +81,6 @@ class ChannelService {
     // Check if channels already exist
     final snapshot = await _firestore.collection(_channelsCollection).get();
     if (snapshot.docs.isNotEmpty) {
-      print('Channels already seeded');
       return;
     }
 
@@ -88,8 +88,6 @@ class ChannelService {
     for (final channelData in defaultChannels) {
       await _firestore.collection(_channelsCollection).add(channelData);
     }
-
-    print('Successfully seeded ${defaultChannels.length} channels');
   }
 
   // Get all available channels
@@ -162,8 +160,7 @@ class ChannelService {
     Attachment? attachment,
   }) async {
     final userId = FirebaseAuth.instance.currentUser!.uid;
-    final user = (await _firestore.collection('users').doc(userId).get())
-        .data();
+    final user = await UserCache.instance.get(userId);
     final channel = _firestore.collection(_channelsCollection).doc(channelId);
 
     final batch = _firestore.batch();
@@ -182,6 +179,12 @@ class ChannelService {
     });
     await batch.commit();
   }
+
+  CollectionReference<Map<String, dynamic>> messages(String channelId) =>
+      _firestore
+          .collection(_channelsCollection)
+          .doc(channelId)
+          .collection('messages');
 
   CollectionReference<Map<String, dynamic>> _reads(String userId) =>
       _firestore.collection('users').doc(userId).collection('channelReads');
@@ -232,7 +235,7 @@ class ChannelService {
       'description': description,
       'category': category,
       'iconEmoji': '📢', // Default icon, can be customized later
-      'colorValue': randomColor.value,
+      'colorValue': randomColor.toARGB32(),
       'memberIds': [],
       'createdAt': FieldValue.serverTimestamp(),
     };

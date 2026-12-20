@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../dashboard/presentation/dashboard_screen.dart';
-import '../home/chat_list_screen.dart';
+import 'chat_list_screen.dart';
 import '../chat/data/message_service.dart';
 import '../presence/presence.dart';
 import '../conference/presentation/conference_list_screen.dart';
@@ -55,7 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
           data: NavigationBarThemeData(
             backgroundColor: isDark
                 ? const Color(0xFF0A1929)
-                : Colors.white.withOpacity(0.9),
+                : Colors.white.withValues(alpha: 0.9),
             indicatorColor: Colors.transparent, // No pill indicator
             labelTextStyle: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.selected)) {
