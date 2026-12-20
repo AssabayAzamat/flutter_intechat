@@ -1,0 +1,45 @@
+# InteChat 2.0 redesign: plan
+
+Reference mockups: 25 PNG files (kept outside the repository).
+
+## Screens, files, widgets
+
+| Phase | Screen | File (lib/features/) | Built from (lib/core/ui/) |
+|---|---|---|---|
+| 1 done | Tokens, themes, components, gallery | core/ | all of the below |
+| 2 | Adaptive shell | new core/ui/app_shell.dart, home/home_screen.dart | bottom bar, rail, sidebar, right panel |
+| 2 | Home | dashboard/presentation/* | LiveBanner, advisor card, AppCard, AppAvatar, ChannelTile |
+| 3 | Sign in, sign up, reset, splash | auth/*.dart | AppTextField, AppButton, AppChip; new AuthHero |
+| 4 | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
+| 4 | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
+| 4 | New chat, new group, group info, profile | search/presentation/user_search_screen.dart, chat/create_group_screen.dart, chat/group_info_screen.dart, profile/user_profile_screen.dart | AppTextField, AppChip, AppCard |
+| 5 | Channels and create sheet | channels/presentation/channel_discovery_screen.dart (new tab) | ChannelTile, AppChip |
+| 5 | Events, detail (new route), host, schedule | conference/presentation/*, events/my_schedule_screen.dart | EventCard, EventDateBlock, LiveBadge; new WeekStrip |
+| 6 | Search, AI chat, advisor, notifications | search/, ai_advisor/, notifications/ | SectionLabel, MessageBubble, EmptyState |
+| 6 | Me, edit profile, change password, presence | settings/presentation/*, profile/edit_profile_screen.dart, presence/presence.dart | AppCard, AppTextField, AppAvatar |
+| 7 | Polish | all | no hard-coded colors, dark pass, 360px at 1.3x, web build |
+
+## Where the app cannot match the design
+
+No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
+
+| Design element | Why | Instead |
+|---|---|---|
+| Feed, posts, jobs, "New post" | no data | live events, active channels, advisor, people |
+| Voice lounges, calls in chat, screen sharing | no feature | call buttons hidden; events keep "Join" by link |
+| Threads, reactions, "Seen by", typing, mentions | no data | left out |
+| Connections, "Open to mentor", stats, headline, skills, city | not in the user model | name, @username, bio |
+| Skill path "5/8" | no milestones | advisor card without progress |
+| Member and online totals, "N online" per channel | would need new reads | channel member counts only |
+| Community name "Astana Dev Hub", other spaces | one community | "InteChat", one item in the rail |
+| "Keep me signed in" | sessions always persist | left out |
+| Language switch | no translations | left out |
+| Agenda, end time, "link unlocks 10 min before" | not in the event model | description; 2 hours, as the calendar link assumes |
+| "Powered by Gemini" | the advisor runs on Claude | "Powered by Claude" |
+| Channel categories Mobile/AI/Cloud | stored: Development, Infrastructure, Community, General | stored ones |
+
+## Deviations so far
+
+- The app still starts dark. The default becomes light at the end of phase 6, when no screen
+  has hard-coded dark backgrounds left.
+- The gallery: `flutter run -d chrome --dart-define=UI_GALLERY=true`.
