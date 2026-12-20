@@ -156,6 +156,23 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if signedIn();
         allow create: if signedIn() && request.resource.data.senderId == me();
+        // A reply bumps the counter by one; only the asker marks it solved.
+        allow update: if signedIn() && (
+          (changed().hasOnly(['replyCount'])
+            && request.resource.data.replyCount
+                == resource.data.get('replyCount', 0) + 1)
+          || (changed().hasOnly(['solved'])
+            && resource.data.senderId == me()
+            && request.resource.data.solved is bool)
+        );
+
+        match /replies/{replyId} {
+          allow read: if signedIn();
+          allow create: if signedIn() && request.resource.data.senderId == me()
+            && request.resource.data.text is string
+            && request.resource.data.text.size() > 0
+            && request.resource.data.text.size() <= 2000;
+        }
       }
     }
 

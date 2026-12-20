@@ -15,14 +15,18 @@ class MessageComposer extends StatefulWidget {
 
   /// Called as the user types, for "is typing".
   final VoidCallback? onTyping;
-  final Future<void> Function(PickedAttachment file) onSendAttachment;
+  final Future<void> Function(PickedAttachment file)? onSendAttachment;
+
+  /// No attachments and no voice: replies in a thread are text.
+  final bool textOnly;
 
   const MessageComposer({
     super.key,
     required this.hint,
     required this.onSendText,
     this.onTyping,
-    required this.onSendAttachment,
+    this.onSendAttachment,
+    this.textOnly = false,
   });
 
   @override
@@ -72,7 +76,7 @@ class _MessageComposerState extends State<MessageComposer> {
       final file = await source();
       if (file == null || !mounted) return;
       setState(() => _uploading = true);
-      await widget.onSendAttachment(file);
+      await widget.onSendAttachment?.call(file);
     } catch (e) {
       _showError(e);
     } finally {
@@ -183,16 +187,18 @@ class _MessageComposerState extends State<MessageComposer> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        _round(
-          icon: LucideIcons.plus,
-          label: 'Attach',
-          onPressed: _uploading
-              ? null
-              : () => _send(() => showAttachmentSheet(context)),
-          background: c.bubble,
-          foreground: c.link,
-        ),
-        const SizedBox(width: 8),
+        if (!widget.textOnly) ...[
+          _round(
+            icon: LucideIcons.plus,
+            label: 'Attach',
+            onPressed: _uploading
+                ? null
+                : () => _send(() => showAttachmentSheet(context)),
+            background: c.bubble,
+            foreground: c.link,
+          ),
+          const SizedBox(width: 8),
+        ],
         Expanded(
           child: TextField(
             controller: _controller,
@@ -223,10 +229,12 @@ class _MessageComposerState extends State<MessageComposer> {
           builder: (context, value, _) {
             final empty = value.text.trim().isEmpty;
             return _round(
-              icon: empty ? LucideIcons.mic : LucideIcons.sendHorizontal,
+              icon: empty && !widget.textOnly
+                  ? LucideIcons.mic
+                  : LucideIcons.sendHorizontal,
               label: empty ? 'Record voice message' : 'Send',
               onPressed: empty
-                  ? (_uploading ? null : _startRecording)
+                  ? (widget.textOnly || _uploading ? null : _startRecording)
                   : _sendText,
               background: c.primary,
               foreground: AppColors.onFill,
