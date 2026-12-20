@@ -74,8 +74,17 @@ service cloud.firestore {
               && request.resource.data.participants.toSet()
                   == chatId.split('_').toSet());
 
+      function ownKeyOnly(field) {
+        return request.resource.data.get(field, {})
+            .diff(resource.data.get(field, {})).affectedKeys().hasOnly([me()]);
+      }
+
       allow update: if signedIn() && isMember() && (
-        // Any member: last message preview, unread counters, own pin/mute.
+        // Any member: when they last read the chat, and that they type.
+        (changed().hasOnly(['readAt', 'typing', 'unread'])
+          && (!changed().hasAny(['readAt']) || ownKeyOnly('readAt'))
+          && (!changed().hasAny(['typing']) || ownKeyOnly('typing')))
+        ||         // Any member: last message preview, unread counters, own pin/mute.
         (changed().hasOnly(
               ['lastMessage', 'lastMessageTime', 'userSettings', 'unread'])
           && request.resource.data.get('userSettings', {})

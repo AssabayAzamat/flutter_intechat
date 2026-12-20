@@ -24,7 +24,7 @@ const kEnableProfileSkills = true;
 const kEnableSkillProgress = false;
 
 /// Read ticks and "is typing".
-const kEnableReceipts = false;
+const kEnableReceipts = true;
 
 /// Choice of interface language.
 const kEnableLanguages = false;
