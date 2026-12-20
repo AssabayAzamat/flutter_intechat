@@ -15,6 +15,9 @@ class UserCache {
   static UserCache get instance =>
       _instance ??= UserCache(FirebaseFirestore.instance);
 
+  @visibleForTesting
+  static set instance(UserCache value) => _instance = value;
+
   final FirebaseFirestore _firestore;
   final _values = <String, ValueNotifier<UserData?>>{};
   final _subscriptions = <String, StreamSubscription<Object?>>{};

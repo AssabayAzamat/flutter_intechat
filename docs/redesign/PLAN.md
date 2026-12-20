@@ -7,8 +7,8 @@ Reference mockups: 25 PNG files (kept outside the repository).
 | Phase | Screen | File (lib/features/) | Built from (lib/core/ui/) |
 |---|---|---|---|
 | 1 done | Tokens, themes, components, gallery | core/ | all of the below |
-| 2 | Adaptive shell | new core/ui/app_shell.dart, home/home_screen.dart | bottom bar, rail, sidebar, right panel |
-| 2 | Home | dashboard/presentation/* | LiveBanner, advisor card, AppCard, AppAvatar, ChannelTile |
+| 2 done | Adaptive shell | new core/ui/app_shell.dart, home/home_screen.dart | bottom bar, rail, sidebar, right panel |
+| 2 done | Home | dashboard/presentation/* | LiveBanner, advisor card, AppCard, AppAvatar, ChannelTile |
 | 3 | Sign in, sign up, reset, splash | auth/*.dart | AppTextField, AppButton, AppChip; new AuthHero |
 | 4 | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
 | 4 | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
@@ -43,3 +43,8 @@ No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
 - The app still starts dark. The default becomes light at the end of phase 6, when no screen
   has hard-coded dark backgrounds left.
 - The gallery: `flutter run -d chrome --dart-define=UI_GALLERY=true`.
+- Phase 2: the old `features/dashboard` is replaced by `home/home_view.dart`; the Chats list|chat
+  split on tablet and desktop is done with the chat list in phase 4. On desktop a channel opens
+  next to the sidebar; on phones it opens full screen.
+- "People to meet" reads a few other profiles (`suggestedPeople`), and "Message" opens a direct
+  chat. There is no Connect.

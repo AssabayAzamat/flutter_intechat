@@ -130,7 +130,7 @@ class StackedAvatars extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ring = ringColor ?? c.surface;
-    final step = size - 7;
+    final step = size - 5;
 
     Widget circle(Widget child, Color color) => Container(
       width: size,

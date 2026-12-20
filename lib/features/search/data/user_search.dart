@@ -36,3 +36,15 @@ Future<List<UserModel>> searchUsers(String query) async {
   };
   return found.values.toList();
 }
+
+/// A few other members to suggest on the home screen.
+Future<List<UserModel>> suggestedPeople(String userId, {int limit = 4}) async {
+  final snapshot = await FirebaseFirestore.instance
+      .collection('users')
+      .limit(limit + 1)
+      .get();
+  return [
+    for (final doc in snapshot.docs)
+      if (doc.id != userId) UserModel.fromMap(doc.data(), doc.id),
+  ].take(limit).toList();
+}

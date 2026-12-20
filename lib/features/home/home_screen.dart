@@ -1,12 +1,36 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../dashboard/presentation/dashboard_screen.dart';
-import 'chat_list_screen.dart';
-import '../chat/data/message_service.dart';
-import '../presence/presence.dart';
-import '../conference/presentation/conference_list_screen.dart';
-import '../settings/presentation/settings_screen.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/ui/app_shell.dart';
+import '../../core/users/user_cache.dart';
+import '../ai_advisor/data/ai_service.dart';
+import '../ai_advisor/data/recommendation.dart';
+import '../ai_advisor/presentation/ai_chat_screen.dart';
+import '../auth/models/user_model.dart';
+import '../channels/models/channel_model.dart';
+import '../channels/presentation/channel_chat_screen.dart';
+import '../channels/presentation/channel_discovery_screen.dart';
+import '../chat/chat_screen.dart';
+import '../chat/data/message_service.dart';
+import '../conference/data/conference_service.dart';
+import '../conference/models/conference_model.dart';
+import '../conference/presentation/conference_list_screen.dart';
+import '../conference/presentation/create_conference_screen.dart';
+import '../events/my_schedule_screen.dart';
+import '../notifications/notifications_screen.dart';
+import '../presence/presence.dart';
+import '../search/data/user_search.dart';
+import '../search/presentation/search_screen.dart';
+import '../search/presentation/user_search_screen.dart';
+import '../settings/presentation/settings_screen.dart';
+import 'chat_list_screen.dart';
+import 'desktop_sidebar.dart';
+import 'home_store.dart';
+import 'home_view.dart';
+
+/// The signed-in shell: five destinations in an adaptive layout.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -15,106 +39,194 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _currentIndex = 0;
-  late final Stream<int> _unread = MessageService().getUserChatsStream().map(
-    (chats) => chats
-        .where((chat) => !chat.isMuted)
-        .fold(0, (total, chat) => total + chat.unreadCount),
-  );
+  final _userId = FirebaseAuth.instance.currentUser!.uid;
+  late final _store = HomeStore(_userId);
+  var _current = AppDestination.home;
 
-  final List<Widget> _screens = const [
-    DashboardScreen(),
-    ChatListScreen(),
-    ConferenceListScreen(),
-    SettingsScreen(),
-  ];
+  /// The channel shown next to the sidebar on a wide screen.
+  Channel? _channel;
+  bool _askAi = false;
+  List<UserModel> _people = [];
+
+  @override
+  void initState() {
+    super.initState();
+    AiService.isConfigured().then((value) {
+      if (mounted) setState(() => _askAi = value);
+    });
+    suggestedPeople(_userId).then((people) {
+      if (mounted) setState(() => _people = people);
+    }, onError: (Object e) => debugPrint('People to meet: $e'));
+  }
+
+  @override
+  void dispose() {
+    _store.dispose();
+    super.dispose();
+  }
+
+  void _open(Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  void _select(AppDestination destination) {
+    setState(() {
+      _current = destination;
+      _channel = null;
+    });
+  }
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _join(CommunityConference event) async {
+    final link = Uri.tryParse(event.meetingLink);
+    if (link == null || event.meetingLink.isEmpty) {
+      return _say('No meeting link available');
+    }
+    try {
+      if (!await launchUrl(link, mode: LaunchMode.externalApplication)) {
+        _say('Could not open the meeting link');
+      }
+    } catch (e) {
+      _say('Could not open the meeting link: $e');
+    }
+  }
+
+  Future<void> _toggleStar(CommunityConference event) async {
+    try {
+      await ConferenceService().toggleInterest(event.id);
+    } catch (e) {
+      _say('Could not update your schedule: $e');
+    }
+  }
+
+  Future<void> _message(UserModel user) async {
+    try {
+      final chatId = await MessageService().getOrCreateChat(
+        otherUserId: user.id,
+        otherUserName: user.name,
+        otherUserPhotoUrl: user.photoUrl,
+        otherUsername: user.username,
+      );
+      if (!mounted) return;
+      _open(
+        ChatScreen(
+          chatId: chatId,
+          otherUserId: user.id,
+          otherUserName: user.name,
+          otherUserPhotoUrl: user.photoUrl,
+        ),
+      );
+    } catch (e) {
+      _say('Could not open the chat: $e');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return PresenceTracker(child: _shell(theme, isDark));
-  }
-
-  Widget _shell(ThemeData theme, bool isDark) {
-    return Scaffold(
-      // Background handled by individual screens to allow specific designs
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: isDark ? const Color(0xFF1A1A1A) : Colors.grey.shade200,
-              width: 1,
+    return PresenceTracker(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+              _open(const SearchScreen()),
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+              _open(const SearchScreen()),
+        },
+        child: Focus(
+          autofocus: true,
+          child: UserBuilder(
+            userId: _userId,
+            builder: (context, profile) => ListenableBuilder(
+              listenable: _store,
+              builder: (context, _) => _shell(context, (
+                id: _userId,
+                name: profile?['name'] as String? ?? '',
+                photoUrl: profile?['photoUrl'] as String? ?? '',
+              )),
             ),
           ),
         ),
-        child: NavigationBarTheme(
-          data: NavigationBarThemeData(
-            backgroundColor: isDark
-                ? const Color(0xFF0A1929)
-                : Colors.white.withValues(alpha: 0.9),
-            indicatorColor: Colors.transparent, // No pill indicator
-            labelTextStyle: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return const TextStyle(
-                  color: Color(0xFF2196F3), // IT Hub Primary Blue
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                );
-              }
-              return TextStyle(
-                color: const Color(0xFF6B7A90),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-              );
-            }),
-            iconTheme: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return const IconThemeData(color: Color(0xFF2196F3), size: 24);
-              }
-              return const IconThemeData(color: Color(0xFF6B7A90), size: 24);
-            }),
-            height: 70,
-          ),
-          child: StreamBuilder<int>(
-            stream: _unread,
-            builder: (context, snapshot) => _bar(snapshot.data ?? 0),
-          ),
-        ),
-      ).animate().slideY(begin: 1, end: 0, duration: 300.ms),
+      ),
     );
   }
 
-  Widget _badge(IconData icon, int count) =>
-      Badge.count(count: count, isLabelVisible: count > 0, child: Icon(icon));
+  Widget _shell(BuildContext context, ShellUser user) {
+    final desktop =
+        ShellLayout.of(MediaQuery.sizeOf(context).width) == ShellLayout.desktop;
+    final channel = desktop ? _channel : null;
 
-  Widget _bar(int unread) {
-    return NavigationBar(
-      selectedIndex: _currentIndex,
-      onDestinationSelected: (index) {
-        setState(() => _currentIndex = index);
-      },
-      destinations: [
-        const NavigationDestination(icon: Icon(Icons.grid_view), label: 'Home'),
-        NavigationDestination(
-          icon: _badge(Icons.chat_bubble_outline, unread),
-          selectedIcon: _badge(Icons.chat_bubble, unread),
-          label: 'Messages',
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.event_outlined),
-          selectedIcon: Icon(Icons.event),
-          label: 'Events',
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.settings_outlined),
-          selectedIcon: Icon(Icons.settings),
-          label: 'Settings',
-        ),
-      ],
+    return AppShell(
+      current: _current,
+      onSelect: _select,
+      user: user,
+      unreadChats: _store.unreadChats,
+      sidebar: DesktopSidebar(
+        current: _current,
+        openChannelId: channel?.id,
+        onSelect: _select,
+        channels: _store.recentChannels,
+        isUnread: _store.isUnread,
+        onChannel: (value) => setState(() => _channel = value),
+        unreadChats: _store.unreadChats,
+        liveEvents: _store.live.length,
+        user: user,
+        onAdvisor: _askAi ? () => _open(const AiChatScreen()) : null,
+      ),
+      body: channel != null
+          ? ChannelChatScreen(key: ValueKey(channel.id), channel: channel)
+          : IndexedStack(
+              index: _current.index,
+              children: [
+                HomeView(
+                  desktop: desktop,
+                  data: _data(),
+                  actions: _actions(desktop),
+                ),
+                const ChatListScreen(),
+                const ConferenceListScreen(),
+                const ChannelDiscoveryScreen(),
+                const SettingsScreen(),
+              ],
+            ),
     );
   }
+
+  HomeData _data() => HomeData(
+    userId: _userId,
+    live: _store.live,
+    upcoming: _store.events == null ? null : _store.upcoming,
+    eventsFailed: _store.eventsError != null,
+    channels: _store.channels == null ? null : _store.recentChannels,
+    isUnread: _store.isUnread,
+    suggestion: recommend(_store.markedCategories),
+    people: _people,
+    hasNews: _store.hasNews,
+  );
+
+  HomeActions _actions(bool desktop) => HomeActions(
+    search: () => _open(const SearchScreen()),
+    notifications: () => _open(const NotificationsScreen()),
+    newChat: () => _open(const UserSearchScreen()),
+    hostEvent: () => _open(const CreateConferenceScreen()),
+    events: () => _select(AppDestination.events),
+    schedule: () => _open(const MyScheduleScreen()),
+    channels: () => _select(AppDestination.channels),
+    seePath: () => _open(
+      ConferenceListScreen(
+        initialCategory: recommend(_store.markedCategories).category,
+      ),
+    ),
+    askAi: _askAi ? () => _open(const AiChatScreen()) : null,
+    openChannel: (channel) => desktop
+        ? setState(() => _channel = channel)
+        : _open(ChannelChatScreen(channel: channel)),
+    join: _join,
+    toggleStar: _toggleStar,
+    message: _message,
+  );
 }
