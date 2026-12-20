@@ -5,7 +5,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../auth/models/user_model.dart';
 import '../../settings/presentation/profile_screen.dart';
 import '../../settings/presentation/settings_screen.dart';
-import '../../auth/login_screen.dart';
 import '../../channels/models/channel_model.dart';
 import '../../channels/data/channel_service.dart';
 import '../../channels/presentation/channel_discovery_screen.dart';
@@ -706,15 +705,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                             );
 
                             if (confirm == true && mounted) {
+                              Navigator.of(
+                                context,
+                              ).popUntil((route) => route.isFirst);
                               await FirebaseAuth.instance.signOut();
-                              if (mounted) {
-                                Navigator.of(context).pushAndRemoveUntil(
-                                  MaterialPageRoute(
-                                    builder: (context) => const LoginScreen(),
-                                  ),
-                                  (route) => false,
-                                );
-                              }
                             }
                           },
                         ),

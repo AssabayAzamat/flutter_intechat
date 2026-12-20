@@ -90,12 +90,4 @@ class ConferenceService {
         .doc(conferenceId)
         .delete();
   }
-
-  // Get all conferences (for cleanup)
-  Future<List<CommunityConference>> getAllConferences() async {
-    final snapshot = await _firestore.collection('community_conferences').get();
-    return snapshot.docs.map((doc) {
-      return CommunityConference.fromMap(doc.data(), doc.id);
-    }).toList();
-  }
 }

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../models/user_model.dart';
+import '../username.dart';
 
 class AuthService with ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -13,14 +14,51 @@ class AuthService with ChangeNotifier {
   // Get current user
   User? get currentUser => _auth.currentUser;
 
-  // Check if username is available
+  late final Stream<User?> authChanges = _auth.authStateChanges();
+
+  bool _isProvisioning = false;
+  bool get isProvisioning => _isProvisioning;
+
+  void _setProvisioning(bool value) {
+    _isProvisioning = value;
+    notifyListeners();
+  }
+
+  // Check if username is available (requires a signed-in user)
   Future<bool> checkUsernameAvailable(String username) async {
+    final name = normalizeUsername(username);
+    final reservation = await _firestore
+        .collection('usernames')
+        .doc(name)
+        .get();
+    if (reservation.exists) {
+      return reservation.data()!['uid'] == _auth.currentUser?.uid;
+    }
+    // Accounts created before `usernames` existed have no reservation.
     final query = await _firestore
         .collection('users')
-        .where('username', isEqualTo: username)
+        .where('username', isEqualTo: name)
         .limit(1)
         .get();
-    return query.docs.isEmpty;
+    return query.docs.every((doc) => doc.id == _auth.currentUser?.uid);
+  }
+
+  /// Writes the profile and reserves its username in one transaction.
+  Future<void> _createProfile(UserModel user) async {
+    if (!await checkUsernameAvailable(user.username)) {
+      throw Exception('Username already taken');
+    }
+    final reservation = _firestore.collection('usernames').doc(user.username);
+    await _firestore.runTransaction((transaction) async {
+      if ((await transaction.get(reservation)).exists) {
+        throw Exception('Username already taken');
+      }
+      transaction.set(reservation, {'uid': user.id});
+      transaction.set(
+        _firestore.collection('users').doc(user.id),
+        user.toMap(),
+      );
+    });
   }
 
   // Sign Up
@@ -31,36 +69,38 @@ class AuthService with ChangeNotifier {
     required String username,
     required String bio,
   }) async {
+    final handle = normalizeUsername(username);
+    final invalid = validateUsername(handle);
+    if (invalid != null) throw Exception(invalid);
+
+    _setProvisioning(true);
     try {
-      // Check username availability
-      final isAvailable = await checkUsernameAvailable(username);
-      if (!isAvailable) {
-        throw Exception('Username already taken');
-      }
-
-      // Create user in Auth
-      final UserCredential userCredential = await _auth
-          .createUserWithEmailAndPassword(email: email, password: password);
-
-      // Create user doc in Firestore with timestamps
-      if (userCredential.user != null) {
+      // The account comes first: the database is closed to signed-out users.
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final created = credential.user!;
+      try {
         final now = DateTime.now();
-        final user = UserModel(
-          id: userCredential.user!.uid,
-          email: email,
-          name: name,
-          username: username,
-          bio: bio,
-          photoUrl: '',
-          techStack: 'IT Professional',
-          createdAt: now,
-          lastSeen: now,
+        await _createProfile(
+          UserModel(
+            id: created.uid,
+            email: email,
+            name: name,
+            username: handle,
+            bio: bio,
+            techStack: 'IT Professional',
+            createdAt: now,
+            lastSeen: now,
+          ),
         );
-
-        await _firestore.collection('users').doc(user.id).set(user.toMap());
+      } catch (_) {
+        await created.delete();
+        rethrow;
       }
-    } catch (e) {
-      rethrow;
+    } finally {
+      _setProvisioning(false);
     }
   }
 
@@ -71,62 +111,79 @@ class AuthService with ChangeNotifier {
     String? username,
   }) async {
     final user = _auth.currentUser;
-    if (user != null) {
-      try {
-        final Map<String, dynamic> updates = {'name': name, 'bio': bio};
+    if (user == null) return;
 
-        if (username != null && username.isNotEmpty) {
-          updates['username'] = username.trim().toLowerCase();
+    final userDoc = _firestore.collection('users').doc(user.uid);
+    final handle = normalizeUsername(username ?? '');
+
+    await _firestore.runTransaction((transaction) async {
+      final current = (await transaction.get(userDoc)).data()?['username'];
+      final updates = <String, dynamic>{'name': name, 'bio': bio};
+
+      if (handle.isNotEmpty && handle != current) {
+        final usernames = _firestore.collection('usernames');
+        final wanted = await transaction.get(usernames.doc(handle));
+        if (wanted.exists && wanted.data()!['uid'] != user.uid) {
+          throw Exception('Username already taken');
         }
-
-        await _firestore.collection('users').doc(user.uid).update(updates);
-        notifyListeners(); // Notify UI to refresh
-      } catch (e) {
-        rethrow;
+        DocumentReference<Map<String, dynamic>>? previous;
+        if (current is String && current.isNotEmpty && !current.contains('/')) {
+          final doc = await transaction.get(usernames.doc(current));
+          if (doc.data()?['uid'] == user.uid) previous = doc.reference;
+        }
+        transaction.set(usernames.doc(handle), {'uid': user.uid});
+        if (previous != null) transaction.delete(previous);
+        updates['username'] = handle;
       }
-    }
+
+      transaction.update(userDoc, updates);
+    });
+    notifyListeners(); // Notify UI to refresh
   }
 
   // Sign In
   Future<void> signIn({required String email, required String password}) async {
-    try {
-      await _auth.signInWithEmailAndPassword(email: email, password: password);
-    } catch (e) {
-      rethrow;
-    }
+    await _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
   // Sign In with Google
   Future<void> signInWithGoogle() async {
+    _setProvisioning(true);
     try {
-      final GoogleAuthProvider googleProvider = GoogleAuthProvider();
-      await _auth.signInWithPopup(googleProvider);
+      final googleProvider = GoogleAuthProvider();
+      // Popups exist only in browsers; native platforms use the provider flow.
+      final credential = kIsWeb
+          ? await _auth.signInWithPopup(googleProvider)
+          : await _auth.signInWithProvider(googleProvider);
+      final user = credential.user!;
 
-      // Create user doc if it doesn't exist
-      final user = _auth.currentUser;
-      if (user != null) {
-        final doc = await _firestore.collection('users').doc(user.uid).get();
-        if (!doc.exists) {
-          final newUser = UserModel(
-            id: user.uid,
-            email: user.email ?? '',
-            name: user.displayName ?? 'User',
-            username:
-                user.email?.split('@')[0] ?? 'user${user.uid.substring(0, 6)}',
-            bio: 'IT Hub member',
-          );
-          await _firestore
-              .collection('users')
-              .doc(user.uid)
-              .set(newUser.toMap());
-        }
+      final doc = await _firestore.collection('users').doc(user.uid).get();
+      if (doc.exists) return;
+
+      final prefix = user.email?.split('@').first ?? 'user';
+      var username = usernameFrom(prefix);
+      if (!await checkUsernameAvailable(username)) {
+        username = usernameFrom(
+          prefix,
+          suffix: '_${user.uid.substring(0, 6).toLowerCase()}',
+        );
       }
-      notifyListeners();
+      await _createProfile(
+        UserModel(
+          id: user.uid,
+          email: user.email ?? '',
+          name: user.displayName ?? 'User',
+          username: username,
+          bio: 'IT Hub member',
+        ),
+      );
     } catch (e) {
-      if (kDebugMode) {
-        print('Google Sign-in Error: $e');
-      }
+      // Do not leave a session without a profile behind.
+      await _auth.signOut();
+      if (kDebugMode) debugPrint('Google Sign-in Error: $e');
       rethrow;
+    } finally {
+      _setProvisioning(false);
     }
   }
 

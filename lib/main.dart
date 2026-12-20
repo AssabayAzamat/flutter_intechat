@@ -1,24 +1,17 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'core/theme.dart';
+import 'features/auth/auth_gate.dart';
 import 'features/auth/data/auth_service.dart';
 import 'features/auth/login_screen.dart';
-
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
-import 'package:firebase_core/firebase_core.dart';
+import 'features/home/home_screen.dart';
 import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await dotenv.load(fileName: ".env");
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
-  } catch (e) {
-    debugPrint('Initialization failed: $e');
-  }
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MyApp());
 }
 
@@ -40,9 +33,17 @@ class MyApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeNotifier.isDark ? ThemeMode.dark : ThemeMode.light,
-            home: const LoginScreen(),
+            home: child,
           );
         },
+        child: Consumer<AuthService>(
+          builder: (context, auth, _) => AuthGate(
+            authChanges: auth.authChanges,
+            isProvisioning: auth.isProvisioning,
+            signedIn: const HomeScreen(),
+            signedOut: const LoginScreen(),
+          ),
+        ),
       ),
     );
   }

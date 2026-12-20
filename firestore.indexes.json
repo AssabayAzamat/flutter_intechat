@@ -1,4 +1,13 @@
 {
-    "indexes": [],
-    "fieldOverrides": []
+  "indexes": [
+    {
+      "collectionGroup": "community_conferences",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "interestedUserIds", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "startTime", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
 }
