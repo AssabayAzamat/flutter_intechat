@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/data/message_pager.dart';
+import '../../../core/feature_flags.dart';
+import '../../../core/l10n.dart';
 import '../../../core/media/attachment.dart';
+import '../../../core/ui/chips.dart';
 import '../../../core/media/attachment_view.dart';
 import '../../../core/media/upload_service.dart';
 import '../../../core/ui/messages.dart';
@@ -14,6 +17,8 @@ import '../../../core/widgets/message_composer.dart';
 import '../../../core/widgets/message_list.dart';
 import '../../presence/user_avatar.dart';
 import '../../profile/user_profile_screen.dart';
+import '../../threads/thread_screen.dart';
+import '../../threads/thread_service.dart';
 import '../data/channel_service.dart';
 import '../models/channel_model.dart';
 
@@ -176,7 +181,44 @@ class _ChannelChatScreenState extends State<ChannelChatScreen> {
               ? null
               : AttachmentView(attachment: attachment, mine: mine),
         ),
+        if (kEnableThreads) _threadRow(doc, mine),
       ],
+    );
+  }
+
+  Widget _threadRow(MessageDoc doc, bool mine) {
+    final data = doc.data();
+    final count = (data['replyCount'] as num? ?? 0).toInt();
+    final solved = data['solved'] == true;
+    return Align(
+      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(left: mine ? 0 : 40, bottom: 6),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ThreadScreen(
+                    channelId: widget.channel.id,
+                    messageId: doc.id,
+                    authorId: data['senderId'] as String? ?? '',
+                    authorName: data['senderName'] as String? ?? '',
+                    text: data['text'] as String? ?? '',
+                    solved: solved,
+                  ),
+                ),
+              ),
+              icon: const Icon(LucideIcons.cornerDownRight, size: 16),
+              label: Text(replyLabel(count)),
+            ),
+            if (solved) AppTag(context.tr('Solved')),
+          ],
+        ),
+      ),
     );
   }
 

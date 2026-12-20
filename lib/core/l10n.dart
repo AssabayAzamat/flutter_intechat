@@ -68,6 +68,10 @@ const _ru = {
   'Publish': 'Опубликовать',
   'Delete': 'Удалить',
   'See all': 'Все',
+  'Thread': 'Обсуждение',
+  'Solved': 'Решено',
+  'Mark as solved': 'Отметить решённым',
+  'Reply': 'Ответить',
 };
 
 const _kk = {
@@ -129,6 +133,10 @@ const _kk = {
   'Publish': 'Жариялау',
   'Delete': 'Жою',
   'See all': 'Барлығы',
+  'Thread': 'Талқылау',
+  'Solved': 'Шешілді',
+  'Mark as solved': 'Шешілді деп белгілеу',
+  'Reply': 'Жауап беру',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

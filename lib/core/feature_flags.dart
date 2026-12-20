@@ -12,7 +12,7 @@ const kEnableLounges = false;
 const kEnableInAppCalls = false;
 
 /// Threads and "Solved" answers.
-const kEnableThreads = false;
+const kEnableThreads = true;
 
 /// Connections, followers, "Open to mentor", profile stats.
 const kEnableConnections = true;
