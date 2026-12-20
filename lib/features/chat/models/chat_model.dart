@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../core/media/attachment.dart';
+
 class ChatMessage {
   final String id;
   final String text;
@@ -8,6 +10,7 @@ class ChatMessage {
   final bool read;
   final String senderName;
   final String senderPhoto;
+  final Attachment? attachment;
 
   ChatMessage({
     required this.id,
@@ -17,6 +20,7 @@ class ChatMessage {
     this.read = false,
     this.senderName = '',
     this.senderPhoto = '',
+    this.attachment,
   });
 
   // Create from Firestore document
@@ -29,6 +33,7 @@ class ChatMessage {
       read: map['read'] ?? false,
       senderName: map['senderName'] ?? '',
       senderPhoto: map['senderPhoto'] ?? '',
+      attachment: Attachment.fromMessage(map),
     );
   }
 
@@ -92,6 +97,7 @@ class ChatPreview {
     String currentUserId,
   ) {
     final isGroup = map['isGroup'] ?? false;
+    final unread = (map['unread']?[currentUserId] as num? ?? 0).toInt();
 
     if (isGroup) {
       // Group chat
@@ -111,7 +117,7 @@ class ChatPreview {
             (map['lastMessageTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
         avatarUrl: map['groupIcon'] ?? '',
         otherUserId: '',
-        unreadCount: 0,
+        unreadCount: unread,
         isGroup: true,
         participantCount: participants.length,
         participantIds: participants,
@@ -145,7 +151,7 @@ class ChatPreview {
             (map['lastMessageTime'] as Timestamp?)?.toDate() ?? DateTime.now(),
         avatarUrl: otherUserDetails['photoUrl'] ?? '',
         otherUserId: otherUserId,
-        unreadCount: 0,
+        unreadCount: unread,
         isGroup: false,
         isPinned: mySettings['isPinned'] ?? false,
         isMuted: mySettings['isMuted'] ?? false,

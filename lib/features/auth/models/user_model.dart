@@ -46,6 +46,7 @@ class UserModel {
       'id': id,
       'email': email,
       'name': name,
+      'nameLower': name.toLowerCase(),
       'username': username,
       'bio': bio,
       'photoUrl': photoUrl,

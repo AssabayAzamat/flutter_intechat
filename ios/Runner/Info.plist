@@ -55,6 +55,6 @@
 	<key>NSCameraUsageDescription</key>
 	<string>We need access to your camera to take a profile picture.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>We need access to your microphone for video.</string>
+	<string>We need the microphone to record voice messages and video.</string>
 </dict>
 </plist>

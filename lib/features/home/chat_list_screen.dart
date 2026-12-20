@@ -4,7 +4,7 @@ import '../chat/models/chat_model.dart';
 import '../chat/chat_screen.dart';
 import '../chat/data/message_service.dart';
 import '../user_search_screen.dart';
-import '../../core/widgets/ai_skill_advisor_banner.dart';
+import '../search/user_search.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -16,6 +16,7 @@ class ChatListScreen extends StatefulWidget {
 class _ChatListScreenState extends State<ChatListScreen> {
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
+  final _chats = MessageService().getUserChatsStream();
 
   void _toggleSearch() {
     setState(() {
@@ -42,9 +43,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ? TextField(
                     controller: _searchController,
                     autofocus: true,
+                    onChanged: (_) => setState(() {}),
                     style: const TextStyle(color: Colors.white),
                     decoration: const InputDecoration(
-                      hintText: 'Search messages...',
+                      hintText: 'Search chats...',
                       hintStyle: TextStyle(color: Colors.white70),
                       border: InputBorder.none,
                     ),
@@ -67,7 +69,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
             ],
           ),
         ],
-        body: _buildChatListView(),
+        body: _buildChatList(),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
@@ -84,21 +86,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  // Chat list view with AI banner
-  Widget _buildChatListView() {
-    return Column(
-      children: [
-        // AI Skill Advisor Banner
-        const AISkillAdvisorBanner(),
-        // Chat List
-        Expanded(child: _buildChatList()),
-      ],
-    );
-  }
-
   Widget _buildChatList() {
     return StreamBuilder<List<ChatPreview>>(
-      stream: MessageService().getUserChatsStream(),
+      stream: _chats,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return Center(
@@ -120,7 +110,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final chats = snapshot.data ?? [];
+        final query = _searchController.text;
+        final chats = (snapshot.data ?? [])
+            .where(
+              (chat) => matchesQuery(query, [
+                chat.name,
+                chat.username,
+                chat.lastMessage,
+              ]),
+            )
+            .toList();
 
         if (chats.isEmpty) {
           return Center(
@@ -134,7 +133,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'No chats yet',
+                  query.isEmpty ? 'No chats yet' : 'No chats found',
                   style: TextStyle(
                     color: Colors.grey[400],
                     fontSize: 18,

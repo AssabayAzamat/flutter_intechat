@@ -3,7 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import '../auth/models/user_model.dart';
 import '../chat/data/message_service.dart';
 import '../chat/chat_screen.dart';
-import 'dart:io';
+import '../../core/media/attachment.dart';
+import '../../core/media/pickers.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   final Map<String, UserModel> selectedUsers;
@@ -19,7 +20,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   final TextEditingController _descriptionController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
-  File? _groupImage;
+  PickedAttachment? _groupImage;
   bool _isCreating = false;
 
   @override
@@ -30,18 +31,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   }
 
   Future<void> _pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 512,
-      maxHeight: 512,
-      imageQuality: 75,
-    );
-
-    if (image != null) {
-      setState(() {
-        _groupImage = File(image.path);
-      });
+    final image = await pickImage(ImageSource.gallery, maxSide: 512);
+    if (image != null && mounted) {
+      setState(() => _groupImage = image);
     }
   }
 
@@ -60,16 +52,28 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       // Get participant IDs
       final participantIds = widget.selectedUsers.keys.toList();
 
-      // TODO: Upload group image to Firebase Storage if selected
-      String? groupIconUrl;
-
-      // Create the group
       final groupId = await messageService.createGroupChat(
         groupName: _nameController.text.trim(),
         participantIds: participantIds,
-        groupIcon: groupIconUrl,
         description: _descriptionController.text.trim(),
       );
+
+      // Uploaded afterwards: storage.rules need the group and its admin.
+      var groupIconUrl = '';
+      if (_groupImage != null) {
+        try {
+          groupIconUrl = await messageService.setGroupIcon(
+            groupId,
+            _groupImage!,
+          );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Group created without a photo: $e')),
+            );
+          }
+        }
+      }
 
       if (mounted) {
         // Navigate to the group chat
@@ -79,7 +83,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               chatId: groupId,
               otherUserId: '', // Empty for groups
               otherUserName: _nameController.text.trim(),
-              otherUserPhotoUrl: groupIconUrl ?? '',
+              otherUserPhotoUrl: groupIconUrl,
             ),
           ),
         );
@@ -140,7 +144,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                           color: const Color(0xFF1A2332),
                           image: _groupImage != null
                               ? DecorationImage(
-                                  image: FileImage(_groupImage!),
+                                  image: MemoryImage(_groupImage!.bytes),
                                   fit: BoxFit.cover,
                                 )
                               : null,

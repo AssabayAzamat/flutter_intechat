@@ -7,6 +7,23 @@ service firebase.storage {
         && fileName.matches('profile_' + request.auth.uid + '_[0-9]+[.]jpg')
         && request.resource.size < 5 * 1024 * 1024;
     }
+    function chat(chatId) {
+      return firestore.get(/databases/(default)/documents/chats/$(chatId)).data;
+    }
+    match /chats/{chatId}/{fileName} {
+      allow read: if request.auth != null
+        && request.auth.uid in chat(chatId).participants;
+      allow create: if request.auth != null
+        && request.auth.uid in chat(chatId).participants
+        && request.resource.size < 50 * 1024 * 1024;
+    }
+    match /group_icons/{chatId}/{fileName} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.auth.uid in chat(chatId).admins
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 5 * 1024 * 1024;
+    }
     match /channels/{channelId}/{fileName} {
       allow read: if request.auth != null;
       allow create: if request.auth != null

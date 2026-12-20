@@ -19,10 +19,10 @@ class ConferenceService {
   }
 
   /// Get upcoming events that the user is interested in, sorted by date
-  /// Limited to 2 events for performance
   Stream<List<CommunityConference>> getUserInterestedUpcomingEvents(
-    String userId,
-  ) {
+    String userId, {
+    int limit = 2,
+  }) {
     if (userId.isEmpty) {
       return Stream.value([]);
     }
@@ -32,7 +32,7 @@ class ConferenceService {
         .where('interestedUserIds', arrayContains: userId)
         .where('startTime', isGreaterThan: Timestamp.now())
         .orderBy('startTime', descending: false)
-        .limit(2)
+        .limit(limit)
         .snapshots()
         .map((snapshot) {
           return snapshot.docs.map((doc) {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../core/media/pickers.dart';
 import 'data/message_service.dart';
 import '../user_search_screen.dart';
 import 'user_profile_screen.dart';
@@ -63,6 +65,22 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
           context,
         ).showSnackBar(SnackBar(content: Text('Error leaving group: $e')));
       }
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final image = await pickImage(ImageSource.gallery, maxSide: 512);
+      if (image == null || !mounted) return;
+      setState(() => _isLoading = true);
+      await _messageService.setGroupIcon(widget.chatId, image);
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not change the photo: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -389,6 +407,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   ),
                 ),
                 actions: [
+                  if (isAdmin)
+                    IconButton(
+                      tooltip: 'Change photo',
+                      icon: const Icon(Icons.camera_alt),
+                      onPressed: _isLoading ? null : _changePhoto,
+                    ),
                   if (isAdmin)
                     IconButton(
                       icon: const Icon(Icons.edit),

@@ -1,4 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import '../../core/media/attachment.dart';
+import '../../core/media/attachment_view.dart';
+import '../../core/media/upload_service.dart';
+import '../../core/widgets/message_composer.dart';
+import '../presence/presence.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'group_info_screen.dart';
@@ -26,32 +33,44 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  final TextEditingController _controller = TextEditingController();
   final MessageService _messageService = MessageService();
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
-  late bool _isGroup;
+  late final bool _isGroup = widget.otherUserId.isEmpty;
+  late final Stream<List<ChatMessage>> _messages = _messageService
+      .getMessagesStream(widget.chatId);
+  late final StreamSubscription<int> _unread;
 
   @override
   void initState() {
     super.initState();
-    _isGroup = widget.otherUserId.isEmpty;
+    // Clear the counter while this chat is the screen being looked at.
+    _unread = _messageService.unreadStream(widget.chatId).listen((count) {
+      if (count > 0 &&
+          mounted &&
+          (ModalRoute.of(context)?.isCurrent ?? false)) {
+        _messageService.markRead(widget.chatId);
+      }
+    });
   }
 
-  void _sendMessage() async {
-    if (_controller.text.trim().isEmpty) return;
+  @override
+  void dispose() {
+    _unread.cancel();
+    super.dispose();
+  }
 
-    final text = _controller.text.trim();
-    _controller.clear();
+  Future<void> _sendText(String text) =>
+      _messageService.sendMessage(chatId: widget.chatId, text: text);
 
-    try {
-      await _messageService.sendMessage(chatId: widget.chatId, text: text);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Error sending message: $e')));
-      }
-    }
+  Future<void> _sendAttachment(PickedAttachment file) async {
+    final attachment = await UploadService.upload(
+      'chats/${widget.chatId}',
+      file,
+    );
+    await _messageService.sendMessage(
+      chatId: widget.chatId,
+      attachment: attachment,
+    );
   }
 
   @override
@@ -125,53 +144,26 @@ class _ChatScreenState extends State<ChatScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    Text(
-                      _isGroup ? 'Group Chat' : 'Online',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: _isGroup ? Colors.grey : Colors.green,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    if (_isGroup)
+                      const Text(
+                        'Group Chat',
+                        style: TextStyle(fontSize: 11, color: Colors.grey),
+                      )
+                    else
+                      PresenceText(userId: widget.otherUserId),
                   ],
                 ),
               ),
             ),
           ],
         ),
-        actions: [
-          if (!_isGroup) ...[
-            IconButton(
-              icon: Icon(
-                Icons.videocam_outlined,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Video Call coming soon')),
-                );
-              },
-            ),
-            IconButton(
-              icon: Icon(
-                Icons.phone_outlined,
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Audio Call coming soon')),
-                );
-              },
-            ),
-          ],
-          const SizedBox(width: 8),
-        ],
       ),
       body: Column(
         children: [
           // Messages list with StreamBuilder
           Expanded(
             child: StreamBuilder<List<ChatMessage>>(
-              stream: _messageService.getMessagesStream(widget.chatId),
+              stream: _messages,
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
                   return Center(child: Text('Error: ${snapshot.error}'));
@@ -317,21 +309,26 @@ class _ChatScreenState extends State<ChatScreen> {
                                                 },
                                               ),
                                         ),
-                                      Text(
-                                        msg.text,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyLarge
-                                            ?.copyWith(
-                                              color: isMe
-                                                  ? Theme.of(
-                                                      context,
-                                                    ).colorScheme.onPrimary
-                                                  : Theme.of(context)
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                            ),
-                                      ),
+                                      if (msg.attachment != null)
+                                        AttachmentView(
+                                          attachment: msg.attachment!,
+                                        ),
+                                      if (msg.text.isNotEmpty)
+                                        Text(
+                                          msg.text,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyLarge
+                                              ?.copyWith(
+                                                color: isMe
+                                                    ? Theme.of(
+                                                        context,
+                                                      ).colorScheme.onPrimary
+                                                    : Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                              ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -347,91 +344,10 @@ class _ChatScreenState extends State<ChatScreen> {
               },
             ),
           ),
-          // Input field
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -5),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                IconButton(
-                  icon: Icon(
-                    Icons.add_circle_outline,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      builder: (context) => Container(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ListTile(
-                              leading: const Icon(Icons.image),
-                              title: const Text('Gallery'),
-                              onTap: () {},
-                            ),
-                            ListTile(
-                              leading: const Icon(Icons.camera_alt),
-                              title: const Text('Camera'),
-                              onTap: () {},
-                            ),
-                            ListTile(
-                              leading: const Icon(Icons.mic),
-                              title: const Text('Voice Message'),
-                              onTap: () {},
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surfaceContainerHighest.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                    child: TextField(
-                      controller: _controller,
-                      decoration: const InputDecoration(
-                        hintText: 'Type a message...',
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 0,
-                          vertical: 14,
-                        ),
-                      ),
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FloatingActionButton.small(
-                  // Small FAB for send button
-                  onPressed: _sendMessage,
-                  elevation: 0,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  child: const Icon(Icons.send_rounded, size: 18),
-                ),
-              ],
-            ),
+          MessageComposer(
+            hint: 'Type a message...',
+            onSendText: _sendText,
+            onSendAttachment: _sendAttachment,
           ),
         ],
       ),

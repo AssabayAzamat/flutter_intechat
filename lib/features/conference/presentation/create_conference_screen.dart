@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../categories.dart';
 import '../models/conference_model.dart';
 import '../data/conference_service.dart';
 
@@ -35,15 +36,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
     'Discord',
     'Other',
   ];
-  final List<String> _categories = [
-    'General',
-    'Mobile',
-    'AI',
-    'Web',
-    'Cloud',
-    'DevOps',
-    'Design',
-  ];
+  final List<String> _categories = conferenceCategories;
 
   bool get _isEditMode => widget.conference != null;
 

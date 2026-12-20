@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'auth/models/user_model.dart';
 import 'chat/chat_screen.dart';
 import 'chat/data/message_service.dart';
 import 'chat/create_group_screen.dart';
+import 'search/user_search.dart';
 
 class UserSearchScreen extends StatefulWidget {
   final bool isSelectionMode;
@@ -86,53 +86,12 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
 
     try {
       final currentUserId = FirebaseAuth.instance.currentUser?.uid;
-      // Remove @ symbol if present and convert to lowercase
-      String queryLower = query.trim().toLowerCase();
-      if (queryLower.startsWith('@')) {
-        queryLower = queryLower.substring(1);
-      }
-
-      // Search by username (more precise)
-      QuerySnapshot usernameSnapshot = await FirebaseFirestore.instance
-          .collection('users')
-          .where('username', isEqualTo: queryLower)
-          .limit(20)
-          .get();
-
-      List<UserModel> results = [];
       final excludedIds = widget.excludedUserIds ?? [];
-
-      // Add username matches
-      for (var doc in usernameSnapshot.docs) {
-        if (doc.id != currentUserId && !excludedIds.contains(doc.id)) {
-          results.add(
-            UserModel.fromMap(doc.data() as Map<String, dynamic>, doc.id),
-          );
-        }
-      }
-
-      // Also search by name (contains)
-      if (results.isEmpty) {
-        QuerySnapshot nameSnapshot = await FirebaseFirestore.instance
-            .collection('users')
-            .orderBy('name')
-            .startAt([queryLower])
-            .endAt(['$queryLower\uf8ff'])
-            .limit(20)
-            .get();
-
-        for (var doc in nameSnapshot.docs) {
-          if (doc.id != currentUserId && !excludedIds.contains(doc.id)) {
-            final user = UserModel.fromMap(
-              doc.data() as Map<String, dynamic>,
-              doc.id,
-            );
-            if (!results.any((u) => u.id == user.id)) {
-              results.add(user);
-            }
-          }
-        }
-      }
+      final results = (await searchUsers(query))
+          .where((u) => u.id != currentUserId && !excludedIds.contains(u.id))
+          .toList();
+      // A newer query may have started meanwhile.
+      if (!mounted || query != _searchController.text) return;
 
       setState(() {
         _searchResults = results;

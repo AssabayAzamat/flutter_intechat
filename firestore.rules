@@ -28,6 +28,11 @@ service cloud.firestore {
             || ownsUsername(request.resource.data.username));
     }
 
+    // When the owner last opened each channel.
+    match /users/{userId}/channelReads/{channelId} {
+      allow read, write: if signedIn() && userId == me();
+    }
+
     match /usernames/{name} {
       allow get: if signedIn();
       allow create: if signedIn()
@@ -59,8 +64,9 @@ service cloud.firestore {
                   == chatId.split('_').toSet());
 
       allow update: if signedIn() && isMember() && (
-        // Any member: last message preview and their own pin/mute.
-        (changed().hasOnly(['lastMessage', 'lastMessageTime', 'userSettings'])
+        // Any member: last message preview, unread counters, own pin/mute.
+        (changed().hasOnly(
+              ['lastMessage', 'lastMessageTime', 'userSettings', 'unread'])
           && request.resource.data.get('userSettings', {})
               .diff(resource.data.get('userSettings', {}))
               .affectedKeys().hasOnly([me()]))

@@ -27,7 +27,10 @@ class _AiChatScreenState extends State<AiChatScreen> {
     });
 
     try {
-      final response = await _aiService.sendMessage(text);
+      final response = await _aiService.send([
+        for (final message in _messages)
+          if (message['sender'] != 'error') message,
+      ]);
       if (mounted) {
         setState(() {
           _messages.add({'sender': 'ai', 'text': response});
@@ -36,7 +39,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _messages.add({'sender': 'ai', 'text': 'Error: $e'});
+          _messages.add({'sender': 'error', 'text': '$e'});
         });
       }
     } finally {
@@ -77,7 +80,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'Ollama',
+                  'Gemini',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: const Color(0xFF2196F3),
                     fontWeight: FontWeight.bold,

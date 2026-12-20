@@ -1,7 +1,7 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../auth/data/auth_service.dart';
 import '../../auth/username.dart';
+import '../../../core/media/pickers.dart';
 import '../../auth/models/user_model.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
@@ -252,21 +252,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickAndUploadImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1024,
-      maxHeight: 1024,
-      imageQuality: 85,
-    );
-
-    if (image == null) return;
+    final image = await pickImage(ImageSource.gallery, maxSide: 1024);
+    if (image == null || !mounted) return;
 
     setState(() => _isUploadingPhoto = true);
 
     try {
       final authService = Provider.of<AuthService>(context, listen: false);
-      final photoUrl = await authService.uploadProfilePhoto(File(image.path));
+      final photoUrl = await authService.uploadProfilePhoto(image);
 
       if (mounted) {
         setState(() {

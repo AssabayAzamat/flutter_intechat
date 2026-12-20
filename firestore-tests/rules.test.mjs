@@ -1,5 +1,5 @@
 // Run from the repo root:
-// firebase emulators:exec --only firestore --project demo-intechat "npm --prefix firestore-tests test"
+// firebase emulators:exec --only firestore,storage --project demo-intechat "npm --prefix firestore-tests test"
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import {
@@ -8,9 +8,10 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query,
+  arrayRemove, arrayUnion, collection, increment, deleteDoc, doc, getDoc, getDocs, query,
   runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
+import { getBytes, ref, uploadBytes } from 'firebase/storage';
 
 let env;
 const as = (uid) => env.authenticatedContext(uid).firestore();
@@ -20,6 +21,7 @@ before(async () => {
   env = await initializeTestEnvironment({
     projectId: 'demo-intechat',
     firestore: { rules: readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8') },
+    storage: { rules: readFileSync(new URL('../storage.rules', import.meta.url), 'utf8') },
   });
 });
 after(() => env.cleanup());
@@ -153,4 +155,28 @@ test('conferences: only the host edits or deletes', async () => {
   await assertSucceeds(updateDoc(ref, { interestedUserIds: ['bob'] }));
   await assertSucceeds(updateDoc(doc(as('alice'), 'community_conferences/c1'), { title: 'x' }));
   await assertSucceeds(deleteDoc(doc(as('alice'), 'community_conferences/c1')));
+});
+
+test('unread counters and channel read marks', async () => {
+  const bob = as('bob');
+  await assertSucceeds(updateDoc(doc(bob, 'chats/alice_bob'), { 'unread.alice': increment(1), lastMessage: 'x' }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'chats/alice_bob'), { 'unread.alice': 0 }));
+  await assertFails(updateDoc(doc(as('eve'), 'chats/alice_bob'), { 'unread.alice': 0 }));
+  await assertSucceeds(setDoc(doc(bob, 'users/bob/channelReads/dev'), { lastReadAt: serverTimestamp() }));
+  await assertFails(getDoc(doc(as('eve'), 'users/bob/channelReads/dev')));
+});
+
+test('storage: chat files are for members, group photos for admins', async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  const put = (uid, path, contentType = 'image/png') =>
+    uploadBytes(ref(env.authenticatedContext(uid).storage(), path), bytes, { contentType });
+  await assertSucceeds(put('bob', 'chats/alice_bob/a.png'));
+  await assertFails(put('eve', 'chats/alice_bob/b.png'));
+  await assertFails(getBytes(ref(env.authenticatedContext('eve').storage(), 'chats/alice_bob/a.png')));
+  await assertSucceeds(put('alice', 'group_icons/group1/i.png'));
+  await assertFails(put('bob', 'group_icons/group1/j.png'));
+  await assertFails(put('alice', 'group_icons/group1/k.txt', 'text/plain'));
+  await assertSucceeds(put('alice', 'profile_photos/profile_alice_1.jpg', 'image/jpeg'));
+  await assertFails(put('bob', 'profile_photos/profile_alice_2.jpg', 'image/jpeg'));
+  await assertSucceeds(put('bob', 'channels/dev/f.bin', 'application/octet-stream'));
 });

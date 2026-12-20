@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -11,7 +14,24 @@ import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // flutter run --dart-define=USE_EMULATORS=true
+  const emulators = bool.fromEnvironment('USE_EMULATORS');
+  final options = DefaultFirebaseOptions.currentPlatform;
+  await Firebase.initializeApp(
+    options: emulators
+        ? options.copyWith(
+            // A fake key: a request that misses the emulator must fail.
+            apiKey: 'demo-api-key',
+            projectId: 'demo-intechat',
+            storageBucket: 'demo-intechat.appspot.com',
+          )
+        : options,
+  );
+  if (emulators) {
+    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8085);
+    await FirebaseStorage.instance.useStorageEmulator('localhost', 9199);
+  }
   runApp(const MyApp());
 }
 
