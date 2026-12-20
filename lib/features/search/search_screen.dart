@@ -1,3 +1,4 @@
+import '../../core/widgets/avatar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -110,14 +111,7 @@ class _SearchScreenState extends State<SearchScreen> {
         if (_people.isNotEmpty) _header('People'),
         for (final user in _people)
           ListTile(
-            leading: CircleAvatar(
-              backgroundImage: user.photoUrl.isEmpty
-                  ? null
-                  : NetworkImage(user.photoUrl),
-              child: user.photoUrl.isEmpty
-                  ? Text(user.name.isEmpty ? '?' : user.name[0].toUpperCase())
-                  : null,
-            ),
+            leading: Avatar(name: user.name, photoUrl: user.photoUrl),
             title: Text(user.name),
             subtitle: Text('@${user.username}'),
             onTap: () => _open(UserProfileScreen(userId: user.id)),

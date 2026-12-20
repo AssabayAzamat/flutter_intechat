@@ -1,3 +1,5 @@
+import '../../core/widgets/avatar.dart';
+import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -20,6 +22,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   final MessageService _messageService = MessageService();
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
   bool _isLoading = false;
+  late final _group = FirebaseFirestore.instance
+      .collection('chats')
+      .doc(widget.chatId)
+      .snapshots();
 
   void _leaveGroup(BuildContext context) async {
     final confirm = await showDialog<bool>(
@@ -305,10 +311,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0A1929),
       body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('chats')
-            .doc(widget.chatId)
-            .snapshots(),
+        stream: _group,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -348,7 +351,10 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     fit: StackFit.expand,
                     children: [
                       groupIcon.isNotEmpty
-                          ? Image.network(groupIcon, fit: BoxFit.cover)
+                          ? Image(
+                              image: cachedImage(groupIcon),
+                              fit: BoxFit.cover,
+                            )
                           : Container(
                               color: const Color(0xFF1A2332),
                               child: const Icon(
@@ -539,28 +545,17 @@ class _UserListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final userData =
-            snapshot.data?.data() as Map<String, dynamic>? ?? fallbackData;
+    return UserBuilder(
+      userId: userId,
+      builder: (context, data) {
+        final userData = data ?? fallbackData;
 
         final name = userData['name'] ?? fallbackData['name'] ?? 'Unknown';
         final photoUrl = userData['photoUrl'] ?? fallbackData['photoUrl'] ?? '';
         final username = userData['username'] ?? fallbackData['username'] ?? '';
 
         return ListTile(
-          leading: CircleAvatar(
-            backgroundImage: photoUrl.isNotEmpty
-                ? NetworkImage(photoUrl)
-                : NetworkImage(
-                        'https://i.pravatar.cc/150?img=${name.hashCode % 70}',
-                      )
-                      as ImageProvider,
-          ),
+          leading: Avatar(name: name, photoUrl: photoUrl),
           title: Text(
             isMe ? 'You' : name,
             style: const TextStyle(

@@ -1,3 +1,4 @@
+import '../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'auth/models/user_model.dart';
@@ -138,9 +139,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
               chatId: chatId,
               otherUserId: user.id,
               otherUserName: user.name,
-              otherUserPhotoUrl: user.photoUrl.isNotEmpty
-                  ? user.photoUrl
-                  : 'https://i.pravatar.cc/150?img=${user.id.hashCode % 70}',
+              otherUserPhotoUrl: user.photoUrl,
             ),
           ),
         );
@@ -329,14 +328,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                   },
                                   activeColor: const Color(0xFF2196F3),
                                 )
-                              : CircleAvatar(
+                              : Avatar(
+                                  name: user.name,
+                                  photoUrl: user.photoUrl,
                                   radius: 28,
-                                  backgroundImage: user.photoUrl.isNotEmpty
-                                      ? NetworkImage(user.photoUrl)
-                                      : NetworkImage(
-                                              'https://i.pravatar.cc/150?img=${user.id.hashCode % 70}',
-                                            )
-                                            as ImageProvider,
                                 ),
                           title: Text(
                             user.name,
