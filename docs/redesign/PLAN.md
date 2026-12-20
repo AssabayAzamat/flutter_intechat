@@ -13,8 +13,8 @@ Reference mockups: 25 PNG files (kept outside the repository).
 | 4 done | Messages | home/chat_list_screen.dart | ChatListTile, AppChip, AppAvatar |
 | 4 done | Chat, channel chat | chat/chat_screen.dart, channels/presentation/channel_chat_screen.dart | MessageBubble, DateChip, composer; voice waveform in core/media |
 | 4 done | New chat, new group, group info, profile | search/presentation/user_search_screen.dart, chat/create_group_screen.dart, chat/group_info_screen.dart, profile/user_profile_screen.dart | AppTextField, AppChip, AppCard |
-| 5 | Channels and create sheet | channels/presentation/channel_discovery_screen.dart (new tab) | ChannelTile, AppChip |
-| 5 | Events, detail (new route), host, schedule | conference/presentation/*, events/my_schedule_screen.dart | EventCard, EventDateBlock, LiveBadge; new WeekStrip |
+| 5 done | Channels and create sheet | channels/presentation/channel_discovery_screen.dart (new tab) | ChannelTile, AppChip |
+| 5 done | Events, detail (new route), host, schedule | conference/presentation/*, events/my_schedule_screen.dart | EventCard, EventDateBlock, LiveBadge; new WeekStrip |
 | 6 | Search, AI chat, advisor, notifications | search/, ai_advisor/, notifications/ | SectionLabel, MessageBubble, EmptyState |
 | 6 | Me, edit profile, change password, presence | settings/presentation/*, profile/edit_profile_screen.dart, presence/presence.dart | AppCard, AppTextField, AppAvatar |
 | 7 | Polish | all | no hard-coded colors, dark pass, 360px at 1.3x, web build |
@@ -59,3 +59,10 @@ No backend is added. Hidden behind `lib/core/feature_flags.dart` or left out:
   place of Call, Video, Mute and Search, and no "Media, files & links" row (it would need a new
   query). The profile no longer shows the e-mail address of other people. The "Mentions" filter,
   read ticks and "is typing" stay off: there is no data.
+- Phase 5: the detailed `ConferenceCard` is gone; every list uses `EventCard` and a tap opens
+  the new event page, where "I'm going", add-to-calendar and, for the host, edit and delete live.
+  An event has no end time, so the page shows the start only; the calendar link and the "live"
+  window assume two hours. There is no share button (no page to link to) and no "link unlocks
+  10 minutes before". "Reminder on" is not shown: reminders do not exist. Channel categories are
+  the stored ones; "N online" per channel is not shown. Initialize-default-channels is in the
+  channels overflow menu.

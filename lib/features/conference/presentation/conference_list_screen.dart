@@ -1,12 +1,37 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import '../data/conference_service.dart';
-import '../categories.dart';
-import '../models/conference_model.dart';
-import 'widgets/conference_card.dart';
-import 'create_conference_screen.dart';
-import '../../../core/widgets/shimmer_loading.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/ui/buttons.dart';
+import '../../../core/ui/cards.dart';
+import '../../../core/ui/chips.dart';
+import '../../../core/ui/tokens.dart';
+import '../../events/my_schedule_screen.dart';
+import '../categories.dart';
+import '../data/conference_service.dart';
+import '../event_logic.dart';
+import '../models/conference_model.dart';
+import 'create_conference_screen.dart';
+import 'widgets/conference_tile.dart';
+
+/// The events of one tab, in the order people want them: what is next first,
+/// and the most recent first among past ones.
+List<CommunityConference> eventsFor(
+  List<CommunityConference> all,
+  EventPhase phase,
+  String category,
+  DateTime now,
+) {
+  final shown = [
+    for (final event in all)
+      if (phaseOf(event, now) == phase &&
+          (category == 'All' || event.category == category))
+        event,
+  ]..sort((a, b) => a.startTime.compareTo(b.startTime));
+  return phase == EventPhase.past ? shown.reversed.toList() : shown;
+}
+
+/// Events: upcoming, live and past, by category.
 class ConferenceListScreen extends StatefulWidget {
   final String? initialCategory;
 
@@ -17,151 +42,176 @@ class ConferenceListScreen extends StatefulWidget {
 }
 
 class _ConferenceListScreenState extends State<ConferenceListScreen> {
-  final ConferenceService _conferenceService = ConferenceService();
-  late final _conferences = _conferenceService.getConferences();
-  late String _selectedCategory = widget.initialCategory ?? 'All';
-  final List<String> _categories = ['All', ...conferenceCategories];
+  final _events = ConferenceService().getConferences();
+  final _me = FirebaseAuth.instance.currentUser?.uid ?? '';
+  late String _category = widget.initialCategory ?? 'All';
+  var _phase = EventPhase.upcoming;
+
+  void _host() => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const CreateConferenceScreen()),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
-      // As a tab the background comes from Home.
-      backgroundColor: Navigator.canPop(context) ? null : Colors.transparent,
-      appBar: AppBar(
-        title: const Text(
-          'Upcoming Conferences',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.add, color: Colors.white),
-            tooltip: 'Create Conference',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const CreateConferenceScreen(),
-                ),
-              );
-            },
-          ),
-        ],
+      backgroundColor: c.background,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _host,
+        icon: const Icon(LucideIcons.plus),
+        label: const Text('Host event'),
       ),
-      body: Column(
-        children: [
-          // Filter Bar
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: _categories.map((category) {
-                final isSelected = _selectedCategory == category;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: Text(category),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedCategory = category;
-                      });
-                    },
-                    selectedColor: const Color(0xFF2196F3),
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey.shade400,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.normal,
-                    ),
-                    checkmarkColor: Colors.white,
-                    backgroundColor: const Color(0xFF1E293B),
-                    side: BorderSide(
-                      color: isSelected
-                          ? const Color(0xFF2196F3)
-                          : Colors.grey.shade800,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          Expanded(
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
             child: StreamBuilder<List<CommunityConference>>(
-              stream: _conferences,
+              stream: _events,
               builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(child: Text('Error: ${snapshot.error}'));
-                }
-
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return ListView.builder(
-                    itemCount: 3,
-                    padding: const EdgeInsets.all(16),
-                    itemBuilder: (context, index) =>
-                        const ConferenceCardShimmer(),
-                  );
-                }
-
-                final conferences = snapshot.data ?? [];
-
-                final filteredConferences = _selectedCategory == 'All'
-                    ? conferences
-                    : conferences
-                          .where((c) => c.category == _selectedCategory)
-                          .toList();
-
-                // Smart sorting: LIVE first, then upcoming by start time
-                filteredConferences.sort((a, b) {
-                  // LIVE events always first
-                  if (a.isLive && !b.isLive) return -1;
-                  if (!a.isLive && b.isLive) return 1;
-                  // If both LIVE or both not, sort by start time (nearest first)
-                  return a.startTime.compareTo(b.startTime);
-                });
-
-                if (filteredConferences.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.event_busy,
-                          size: 64,
-                          color: Colors.grey[700],
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No conferences found',
-                          style: TextStyle(
-                            color: Colors.grey[500],
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredConferences.length,
-                  itemBuilder: (context, index) {
-                    final conference = filteredConferences[index];
-                    return ConferenceCard(conference: conference)
-                        .animate()
-                        .fadeIn(duration: 400.ms, delay: (index * 100).ms)
-                        .slideY(begin: 0.1, end: 0);
-                  },
+                final all = snapshot.data;
+                final now = DateTime.now();
+                final live = all == null
+                    ? 0
+                    : eventsFor(all, EventPhase.live, 'All', now).length;
+                final mine = all == null
+                    ? 0
+                    : all
+                          .where(
+                            (e) =>
+                                e.interestedUserIds.contains(_me) &&
+                                phaseOf(e, now) != EventPhase.past,
+                          )
+                          .length;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _header(context, mine, live),
+                    Expanded(child: _body(context, snapshot, now)),
+                  ],
                 );
               },
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, int mine, int live) {
+    final c = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      color: c.surface,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (Navigator.canPop(context))
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: AppIconButton(
+                    icon: LucideIcons.chevronLeft,
+                    label: 'Back',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text('Events', style: text.headlineLarge),
+                ),
+              ),
+              AppButton(
+                label: 'My schedule · $mine',
+                kind: AppButtonKind.soft,
+                icon: LucideIcons.star,
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyScheduleScreen()),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SegmentedTabs<EventPhase>(
+            selected: _phase,
+            onChanged: (value) => setState(() => _phase = value),
+            options: [
+              (EventPhase.upcoming, 'Upcoming'),
+              (EventPhase.live, live > 0 ? 'Live · $live' : 'Live'),
+              (EventPhase.past, 'Past'),
+            ],
+          ),
         ],
       ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    AsyncSnapshot<List<CommunityConference>> snapshot,
+    DateTime now,
+  ) {
+    if (snapshot.hasError) {
+      return const EmptyState(
+        icon: LucideIcons.circleAlert,
+        message: 'Could not load events',
+      );
+    }
+    final all = snapshot.data;
+    if (all == null) return const Center(child: CircularProgressIndicator());
+
+    final shown = eventsFor(all, _phase, _category, now);
+    return Column(
+      children: [
+        SizedBox(
+          height: AppSize.touch + 12,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+            children: [
+              for (final category in ['All', ...conferenceCategories])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: AppChip(
+                    label: category,
+                    selected: _category == category,
+                    dot: category == 'All'
+                        ? context.colors.ink
+                        : categoryColor(category),
+                    onTap: () => setState(() => _category = category),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: shown.isEmpty
+              ? EmptyState(
+                  icon: LucideIcons.calendarX,
+                  message: switch (_phase) {
+                    EventPhase.upcoming => 'No upcoming events here yet',
+                    EventPhase.live => 'Nothing is live right now',
+                    EventPhase.past => 'No past events',
+                  },
+                  action: _phase == EventPhase.upcoming
+                      ? 'Host an event'
+                      : null,
+                  onAction: _host,
+                )
+              : ListView.separated(
+                  // Room for the floating button.
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
+                  itemCount: shown.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, i) => ConferenceTile(event: shown[i]),
+                ),
+        ),
+      ],
     );
   }
 }

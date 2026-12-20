@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'tokens.dart';
 
-enum AppButtonKind { primary, soft, outline, ghost, danger, live }
+enum AppButtonKind { primary, soft, outline, ghost, danger, live, ink }
 
 class AppButton extends StatelessWidget {
   final String label;
@@ -38,6 +38,12 @@ class AppButton extends StatelessWidget {
       AppButtonKind.ghost => (Colors.transparent, c.link, null),
       AppButtonKind.danger => (c.danger, AppColors.onFill, null),
       AppButtonKind.live => (c.live, AppColors.onLive, null),
+      // Black on the light theme; the dark theme's ground is already black.
+      AppButtonKind.ink => (
+        Theme.of(context).brightness == Brightness.dark ? c.ink2 : c.ink,
+        AppColors.onInk,
+        null,
+      ),
     };
     final disabled = onPressed == null && !loading;
 

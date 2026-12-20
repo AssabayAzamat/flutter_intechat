@@ -165,3 +165,67 @@ class SectionLabel extends StatelessWidget {
     );
   }
 }
+
+/// "Upcoming | Live · 1 | Past": one of a few views, as a pill track.
+class SegmentedTabs<T> extends StatelessWidget {
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onChanged;
+
+  const SegmentedTabs({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: c.bubble,
+        borderRadius: BorderRadius.circular(AppRadius.button),
+      ),
+      child: Row(
+        children: [
+          for (final (value, label) in options)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: value == selected,
+                child: InkWell(
+                  onTap: () => onChanged(value),
+                  borderRadius: BorderRadius.circular(AppRadius.small + 2),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeOut,
+                    constraints: const BoxConstraints(minHeight: 40),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: value == selected ? c.surface : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppRadius.small + 2),
+                      border: value == selected
+                          ? Border.all(color: c.border)
+                          : null,
+                    ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppType.body(13.5, weight: FontWeight.w600)
+                          .copyWith(
+                            color: value == selected ? c.text : c.textMuted,
+                          ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

@@ -53,6 +53,7 @@ class HomeActions {
   final VoidCallback seePath;
   final VoidCallback? askAi;
   final void Function(Channel) openChannel;
+  final void Function(CommunityConference) openEvent;
   final void Function(CommunityConference) join;
   final void Function(CommunityConference) toggleStar;
   final void Function(UserModel) message;
@@ -67,6 +68,7 @@ class HomeActions {
     required this.channels,
     required this.seePath,
     required this.openChannel,
+    required this.openEvent,
     required this.join,
     required this.toggleStar,
     required this.message,
@@ -401,7 +403,7 @@ class _HomeViewState extends State<HomeView> {
                     '${event.hostName} · '
                     '${event.interestedUserIds.length} going',
                 starred: event.interestedUserIds.contains(data.userId),
-                onTap: actions.events,
+                onTap: () => actions.openEvent(event),
                 onStar: () => actions.toggleStar(event),
               ),
             ),
@@ -556,7 +558,7 @@ class _LiveEvent extends StatelessWidget {
         extra: going.length - shown.length,
         action: 'Join',
         onJoin: () => actions.join(event),
-        onTap: actions.events,
+        onTap: () => actions.openEvent(event),
       ),
     );
   }

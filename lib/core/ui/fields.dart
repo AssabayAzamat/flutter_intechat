@@ -26,6 +26,10 @@ class AppTextField extends StatefulWidget {
   final int maxLines;
   final int? maxLength;
 
+  /// For a value chosen in a picker: tapping opens it, typing does nothing.
+  final bool readOnly;
+  final VoidCallback? onTap;
+
   const AppTextField({
     super.key,
     required this.label,
@@ -43,6 +47,8 @@ class AppTextField extends StatefulWidget {
     this.autofillHints,
     this.maxLines = 1,
     this.maxLength,
+    this.readOnly = false,
+    this.onTap,
   });
 
   @override
@@ -108,6 +114,8 @@ class _AppTextFieldState extends State<AppTextField> {
               autofillHints: widget.autofillHints,
               maxLines: widget.maxLines,
               maxLength: widget.maxLength,
+              readOnly: widget.readOnly,
+              onTap: widget.onTap,
               style: Theme.of(context).textTheme.bodyLarge,
               decoration: InputDecoration(
                 hintText: widget.hint,

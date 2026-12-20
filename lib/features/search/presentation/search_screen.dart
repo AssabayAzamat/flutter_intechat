@@ -10,7 +10,7 @@ import '../../channels/presentation/channel_chat_screen.dart';
 import '../../profile/user_profile_screen.dart';
 import '../../conference/data/conference_service.dart';
 import '../../conference/models/conference_model.dart';
-import '../../conference/presentation/widgets/conference_card.dart';
+import '../../conference/presentation/widgets/conference_tile.dart';
 import '../data/user_search.dart';
 
 /// One search box over people, channels and events.
@@ -131,7 +131,7 @@ class _SearchScreenState extends State<SearchScreen> {
         for (final event in _foundEvents)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: ConferenceCard(conference: event),
+            child: ConferenceTile(event: event),
           ),
       ],
     );

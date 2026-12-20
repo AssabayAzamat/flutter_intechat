@@ -23,6 +23,7 @@ import '../conference/data/conference_service.dart';
 import '../conference/models/conference_model.dart';
 import '../conference/presentation/conference_list_screen.dart';
 import '../conference/presentation/create_conference_screen.dart';
+import '../conference/presentation/event_detail_screen.dart';
 import '../events/my_schedule_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../presence/presence.dart';
@@ -197,7 +198,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 _chats(context),
                 const ConferenceListScreen(),
-                const ChannelDiscoveryScreen(),
+                ChannelDiscoveryScreen(
+                  onOpen: desktop
+                      ? (value) => setState(() => _channel = value)
+                      : null,
+                ),
                 const SettingsScreen(),
               ],
             ),
@@ -268,6 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
     openChannel: (channel) => desktop
         ? setState(() => _channel = channel)
         : _open(ChannelChatScreen(channel: channel)),
+    openEvent: (event) => _open(EventDetailScreen(event: event)),
     join: _join,
     toggleStar: _toggleStar,
     message: _message,

@@ -91,6 +91,7 @@ Widget app(int Function() selected, ValueChanged<AppDestination> onSelect) =>
                 seePath: nothing,
                 askAi: nothing,
                 openChannel: (_) {},
+                openEvent: (_) {},
                 join: (_) {},
                 toggleStar: (_) {},
                 message: (_) {},
