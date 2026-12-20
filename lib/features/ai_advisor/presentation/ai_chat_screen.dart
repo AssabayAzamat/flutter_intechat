@@ -80,7 +80,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 ),
                 const SizedBox(width: 4),
                 Text(
-                  'Gemini',
+                  'AI',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: const Color(0xFF2196F3),
                     fontWeight: FontWeight.bold,

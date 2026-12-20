@@ -40,7 +40,7 @@ Web:
 sh tool/deploy_web.sh
 ```
 
-The AI advisor appears once `GEMINI_API_KEY` is set in the Vercel project's
+The AI advisor appears once `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` is set in the Vercel project's
 environment variables (then redeploy).
 
 Once Firebase Storage is enabled, let the website read files:
