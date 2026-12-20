@@ -12,6 +12,8 @@ import '../auth/data/auth_service.dart';
 import '../auth/models/user_model.dart';
 import '../auth/password_strength.dart';
 import '../auth/username.dart';
+import '../../core/feature_flags.dart';
+import 'skills.dart';
 
 const kBioLimit = 160;
 
@@ -28,6 +30,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _name = TextEditingController();
   final _username = TextEditingController();
   final _bio = TextEditingController();
+  final _headline = TextEditingController();
+  final _skills = TextEditingController();
 
   UserModel? _user;
   bool _saving = false;
@@ -44,6 +48,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _username.dispose();
     _bio.dispose();
+    _headline.dispose();
+    _skills.dispose();
     super.dispose();
   }
 
@@ -56,6 +62,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _name.text = user.name;
         _username.text = user.username;
         _bio.text = user.bio;
+        _headline.text = user.headline;
+        _skills.text = user.skills.join(', ');
       });
     } catch (e) {
       _say('Could not load your profile: $e');
@@ -89,6 +97,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           techStack: user.techStack,
           createdAt: user.createdAt,
           lastSeen: user.lastSeen,
+          headline: user.headline,
+          skills: user.skills,
         );
       });
       _say('Profile photo updated');
@@ -109,6 +119,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         name: _name.text.trim(),
         bio: _bio.text.trim(),
         username: normalizeUsername(_username.text),
+        headline: kEnableProfileSkills ? _headline.text.trim() : null,
+        skills: kEnableProfileSkills ? parseSkills(_skills.text) : null,
       );
       navigator.pop();
       _say('Profile updated');
@@ -193,6 +205,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             validator: validateUsername,
                           ),
                           const SizedBox(height: 16),
+                          if (kEnableProfileSkills) ...[
+                            AppTextField(
+                              label: 'Headline',
+                              hint: 'Flutter developer at ...',
+                              controller: _headline,
+                              maxLength: kHeadlineLimit,
+                            ),
+                            const SizedBox(height: 16),
+                            AppTextField(
+                              label: 'Skills',
+                              hint:
+                                  'Flutter, Dart, Firebase (up to $kMaxSkills)',
+                              controller: _skills,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           AppTextField(
                             label: 'Bio',
                             controller: _bio,

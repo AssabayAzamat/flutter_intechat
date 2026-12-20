@@ -114,6 +114,8 @@ class AuthService with ChangeNotifier {
     required String name,
     required String bio,
     String? username,
+    String? headline,
+    List<String>? skills,
   }) async {
     final user = _auth.currentUser;
     if (user == null) return;
@@ -127,6 +129,8 @@ class AuthService with ChangeNotifier {
         'name': name,
         'nameLower': name.toLowerCase(),
         'bio': bio,
+        'headline': ?headline,
+        'skills': ?skills,
       };
 
       if (handle.isNotEmpty && handle != current) {

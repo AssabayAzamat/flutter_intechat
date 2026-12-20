@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../core/feature_flags.dart';
 import '../../core/ui/brand.dart';
 import '../../core/ui/buttons.dart';
 import '../../core/ui/cards.dart';
@@ -11,6 +12,7 @@ import '../../core/ui/type.dart';
 import '../../core/users/user_cache.dart';
 import '../chat/chat_screen.dart';
 import '../chat/data/message_service.dart';
+import '../connections/follow_section.dart';
 import '../presence/presence.dart';
 import '../presence/user_avatar.dart';
 import 'edit_profile_screen.dart';
@@ -86,7 +88,15 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
           final username = data['username'] as String? ?? '';
           final bio = data['bio'] as String? ?? '';
           final photo = data['photoUrl'] as String? ?? widget.photoUrl ?? '';
-          return _page(context, name, username, bio, photo);
+          return _page(
+            context,
+            name,
+            username,
+            bio,
+            photo,
+            headline: data['headline'] as String? ?? '',
+            skills: List<String>.from(data['skills'] ?? const []),
+          );
         },
       ),
     );
@@ -108,8 +118,10 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     String name,
     String username,
     String bio,
-    String photo,
-  ) {
+    String photo, {
+    String headline = '',
+    List<String> skills = const [],
+  }) {
     final c = context.colors;
     final text = Theme.of(context).textTheme;
     return Center(
@@ -155,8 +167,19 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       style: AppType.mono(13.5).copyWith(color: c.textMuted),
                     ),
                   ],
+                  if (kEnableProfileSkills && headline.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(headline, style: text.bodyMedium),
+                  ],
                   const SizedBox(height: 6),
                   PresenceText(userId: widget.userId),
+                  if (kEnableConnections) ...[
+                    const SizedBox(height: 12),
+                    FollowSection(
+                      me: FirebaseAuth.instance.currentUser?.uid ?? '',
+                      userId: widget.userId,
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   if (_mine)
                     AppButton(
@@ -184,6 +207,16 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                     const SectionLabel('About'),
                     const SizedBox(height: 8),
                     AppCard(child: Text(bio, style: text.bodyMedium)),
+                  ],
+                  if (kEnableProfileSkills && skills.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const SectionLabel('Skills'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [for (final s in skills) AppTag(s)],
+                    ),
                   ],
                 ],
               ),

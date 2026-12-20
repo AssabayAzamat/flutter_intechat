@@ -33,6 +33,17 @@ service cloud.firestore {
       allow read, write: if signedIn() && userId == me();
     }
 
+    // Follows: anyone signed in reads; you only create or remove your own.
+    match /follows/{pair} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.from == me()
+        && request.resource.data.to is string
+        && request.resource.data.to != me()
+        && pair == me() + '_' + request.resource.data.to;
+      allow delete: if signedIn() && resource.data.from == me();
+    }
+
     match /usernames/{name} {
       allow get: if signedIn();
       allow create: if signedIn()

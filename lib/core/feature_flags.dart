@@ -15,10 +15,10 @@ const kEnableInAppCalls = false;
 const kEnableThreads = false;
 
 /// Connections, followers, "Open to mentor", profile stats.
-const kEnableConnections = false;
+const kEnableConnections = true;
 
 /// Headline and skills on the profile.
-const kEnableProfileSkills = false;
+const kEnableProfileSkills = true;
 
 /// Milestones of a skill path ("5/8").
 const kEnableSkillProgress = false;
