@@ -342,7 +342,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  DateFormat('EEEE, HH:mm').format(event.startTime),
+                  '${DateFormat('EEEE, HH:mm').format(event.startTime)}'
+                  '–${DateFormat('HH:mm').format(event.end)}',
                   style: text.titleSmall,
                 ),
                 Text(

@@ -249,4 +249,30 @@ void main() {
     expect(find.text('Update event'), findsOneWidget);
     expect(find.text('Zoom'), findsOneWidget);
   });
+
+  test('an event with its own end time is live and past by that time', () {
+    final base = event('x', const Duration(hours: -1));
+    final short = CommunityConference(
+      id: base.id,
+      title: base.title,
+      hostName: base.hostName,
+      hostId: base.hostId,
+      platform: base.platform,
+      meetingLink: base.meetingLink,
+      language: base.language,
+      startTime: base.startTime,
+      endTime: base.startTime.add(const Duration(minutes: 30)),
+      timeZone: base.timeZone,
+      interestedUserIds: base.interestedUserIds,
+      category: base.category,
+      description: base.description,
+    );
+    expect(phaseOf(base, now), EventPhase.live, reason: 'default 2 h');
+    expect(phaseOf(short, now), EventPhase.past);
+    expect(calendarUrl(short).queryParameters['dates'], contains('/'));
+    expect(short.toMap()['endTime'], isNotNull);
+    expect(base.toMap().containsKey('endTime'), isFalse);
+    expect(lengthLabel(const Duration(minutes: 90)), '1.5 h');
+    expect(lengthLabel(const Duration(hours: 2)), '2 h');
+  });
 }
