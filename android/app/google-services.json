@@ -1,13 +1,14 @@
 {
   "project_info": {
-    "project_number": "658896971083",
-    "project_id": "intechat-47c5e",
-    "storage_bucket": "intechat-47c5e.firebasestorage.app"
+    "project_number": "1025032994035",
+    "firebase_url": "https://chatmat-42788-default-rtdb.firebaseio.com",
+    "project_id": "chatmat-42788",
+    "storage_bucket": "chatmat-42788.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:658896971083:android:4418af1ea51c3fe3ce74ce",
+        "mobilesdk_app_id": "1:1025032994035:android:e7f631339cd05521de4b86",
         "android_client_info": {
           "package_name": "com.example.flutter_intechat"
         }
@@ -15,7 +16,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBdome6rMwpv2yMRLMFZnZD9m_nhLl4ank"
+          "current_key": "AIzaSyAqRT-pr6H_gWiKHX1YtTRWlhgMtP7172Q"
         }
       ],
       "services": {

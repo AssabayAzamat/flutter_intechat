@@ -41,47 +41,47 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBdome6rMwpv2yMRLMFZnZD9m_nhLl4ank',
-    appId: '1:658896971083:android:4418af1ea51c3fe3ce74ce',
-    messagingSenderId: '658896971083',
-    projectId: 'intechat-47c5e',
-    storageBucket: 'intechat-47c5e.firebasestorage.app',
+    apiKey: 'AIzaSyAqRT-pr6H_gWiKHX1YtTRWlhgMtP7172Q',
+    appId: '1:1025032994035:android:e7f631339cd05521de4b86',
+    messagingSenderId: '1025032994035',
+    projectId: 'chatmat-42788',
+    storageBucket: 'chatmat-42788.firebasestorage.app',
   );
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyBW85ch-T7aT1TteJeHO2tr6uQROvSOy3A',
-    appId: '1:658896971083:web:81e488571eede80bce74ce',
-    messagingSenderId: '658896971083',
-    projectId: 'intechat-47c5e',
-    authDomain: 'intechat-47c5e.firebaseapp.com',
-    storageBucket: 'intechat-47c5e.firebasestorage.app',
+    apiKey: 'AIzaSyDHfxs_b9lO0EEuLGhZ0l_DqhtyDGgZTvs',
+    appId: '1:1025032994035:web:c45bf41a6d5c5addde4b86',
+    messagingSenderId: '1025032994035',
+    projectId: 'chatmat-42788',
+    authDomain: 'chatmat-42788.firebaseapp.com',
+    storageBucket: 'chatmat-42788.firebasestorage.app',
   );
 
   static const FirebaseOptions macos = FirebaseOptions(
-    apiKey: 'AIzaSyAasD2CAuygh7eR5fsqXH9MXP9KV6rxIjc',
-    appId: '1:658896971083:ios:b49442fb7435973cce74ce',
-    messagingSenderId: '658896971083',
-    projectId: 'intechat-47c5e',
-    storageBucket: 'intechat-47c5e.firebasestorage.app',
+    apiKey: 'AIzaSyAxt7WOQs9UloTZJMvU43EKOSLrBI6hZHs',
+    appId: '1:1025032994035:ios:a3221f271ca2c1c8de4b86',
+    messagingSenderId: '1025032994035',
+    projectId: 'chatmat-42788',
+    storageBucket: 'chatmat-42788.firebasestorage.app',
     iosBundleId: 'com.example.flutterIntechat',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAasD2CAuygh7eR5fsqXH9MXP9KV6rxIjc',
-    appId: '1:658896971083:ios:b49442fb7435973cce74ce',
-    messagingSenderId: '658896971083',
-    projectId: 'intechat-47c5e',
-    storageBucket: 'intechat-47c5e.firebasestorage.app',
+    apiKey: 'AIzaSyAxt7WOQs9UloTZJMvU43EKOSLrBI6hZHs',
+    appId: '1:1025032994035:ios:a3221f271ca2c1c8de4b86',
+    messagingSenderId: '1025032994035',
+    projectId: 'chatmat-42788',
+    storageBucket: 'chatmat-42788.firebasestorage.app',
     iosBundleId: 'com.example.flutterIntechat',
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyBW85ch-T7aT1TteJeHO2tr6uQROvSOy3A',
-    appId: '1:658896971083:web:7b65db9790d2e285ce74ce',
-    messagingSenderId: '658896971083',
-    projectId: 'intechat-47c5e',
-    authDomain: 'intechat-47c5e.firebaseapp.com',
-    storageBucket: 'intechat-47c5e.firebasestorage.app',
+    apiKey: 'AIzaSyDHfxs_b9lO0EEuLGhZ0l_DqhtyDGgZTvs',
+    appId: '1:1025032994035:web:c45bf41a6d5c5addde4b86',
+    messagingSenderId: '1025032994035',
+    projectId: 'chatmat-42788',
+    authDomain: 'chatmat-42788.firebaseapp.com',
+    storageBucket: 'chatmat-42788.firebasestorage.app',
   );
 
 }
