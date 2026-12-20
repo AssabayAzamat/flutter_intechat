@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -168,7 +169,10 @@ class _ChannelDiscoveryScreenState extends State<ChannelDiscoveryScreen> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text('Channels', style: text.headlineLarge),
+                  child: Text(
+                    context.tr('Channels'),
+                    style: text.headlineLarge,
+                  ),
                 ),
               ),
               PopupMenuButton<String>(
@@ -184,7 +188,7 @@ class _ChannelDiscoveryScreenState extends State<ChannelDiscoveryScreen> {
               ),
               const SizedBox(width: 4),
               AppButton(
-                label: 'Create',
+                label: context.tr('Create'),
                 kind: AppButtonKind.ink,
                 icon: LucideIcons.plus,
                 onPressed: _create,

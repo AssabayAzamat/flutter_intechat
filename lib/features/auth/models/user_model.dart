@@ -8,6 +8,8 @@ class UserModel {
   final String techStack; // NEW: user's tech stack/role
   final DateTime? createdAt; // NEW: account creation time
   final DateTime? lastSeen; // NEW: last activity time
+  final String headline;
+  final List<String> skills;
 
   UserModel({
     required this.id,
@@ -19,6 +21,8 @@ class UserModel {
     this.techStack = '',
     this.createdAt,
     this.lastSeen,
+    this.headline = '',
+    this.skills = const [],
   });
 
   // Create from Firestore document
@@ -37,6 +41,8 @@ class UserModel {
       lastSeen: map['lastSeen'] != null
           ? DateTime.parse(map['lastSeen'])
           : null,
+      headline: map['headline'] ?? '',
+      skills: List<String>.from(map['skills'] ?? const []),
     );
   }
 

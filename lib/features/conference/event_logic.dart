@@ -4,12 +4,26 @@ import 'models/conference_model.dart';
 
 enum EventPhase { upcoming, live, past }
 
-/// Events last two hours: the length the model and the calendar link assume.
+/// Lengths offered when hosting; two hours is the default.
+const eventLengths = [
+  Duration(minutes: 30),
+  Duration(hours: 1),
+  Duration(minutes: 90),
+  Duration(hours: 2),
+  Duration(hours: 3),
+];
 const eventLength = Duration(hours: 2);
+
+/// "30 min", "1 h", "1.5 h".
+String lengthLabel(Duration d) => d.inMinutes < 60
+    ? '${d.inMinutes} min'
+    : d.inMinutes % 60 == 0
+    ? '${d.inHours} h'
+    : '${d.inMinutes / 60} h';
 
 EventPhase phaseOf(CommunityConference event, DateTime now) {
   if (now.isBefore(event.startTime)) return EventPhase.upcoming;
-  if (now.isBefore(event.startTime.add(eventLength))) return EventPhase.live;
+  if (now.isBefore(event.end)) return EventPhase.live;
   return EventPhase.past;
 }
 
@@ -49,8 +63,7 @@ List<DateTime> weekFrom(DateTime first) => [
 Uri calendarUrl(CommunityConference event) {
   String stamp(DateTime time) =>
       '${time.toUtc().toIso8601String().replaceAll(RegExp(r'[:-]'), '').split('.')[0]}Z';
-  final dates =
-      '${stamp(event.startTime)}/${stamp(event.startTime.add(eventLength))}';
+  final dates = '${stamp(event.startTime)}/${stamp(event.end)}';
   return Uri.https('www.google.com', '/calendar/render', {
     'action': 'TEMPLATE',
     'text': event.title,

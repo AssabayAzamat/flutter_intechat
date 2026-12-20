@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../receipts.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../core/media/attachment.dart';
 import '../../../core/media/upload_service.dart';
@@ -124,8 +125,31 @@ class MessageService {
   Future<void> markRead(String chatId) async {
     await _firestore.collection('chats').doc(chatId).update({
       'unread.${_auth.currentUser!.uid}': 0,
+      'readAt.${_auth.currentUser!.uid}': FieldValue.serverTimestamp(),
     });
   }
+
+  /// Tells the other members that the current user is typing now.
+  Future<void> setTyping(String chatId) async {
+    try {
+      await _firestore.collection('chats').doc(chatId).update({
+        'typing.${_auth.currentUser!.uid}': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // A missed "typing" is not worth an error.
+    }
+  }
+
+  /// When each member last read the chat, and who is typing.
+  Stream<({Map<String, DateTime> readAt, Map<String, DateTime> typing})>
+  receiptStream(String chatId) =>
+      _firestore.collection('chats').doc(chatId).snapshots().map((doc) {
+        final data = doc.data();
+        return (
+          readAt: timesOf(data?['readAt']),
+          typing: timesOf(data?['typing']),
+        );
+      });
 
   CollectionReference<Map<String, dynamic>> messages(String chatId) =>
       _firestore.collection('chats').doc(chatId).collection('messages');

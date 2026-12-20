@@ -12,12 +12,16 @@ import '../ui/tokens.dart';
 class MessageComposer extends StatefulWidget {
   final String hint;
   final Future<void> Function(String text) onSendText;
+
+  /// Called as the user types, for "is typing".
+  final VoidCallback? onTyping;
   final Future<void> Function(PickedAttachment file) onSendAttachment;
 
   const MessageComposer({
     super.key,
     required this.hint,
     required this.onSendText,
+    this.onTyping,
     required this.onSendAttachment,
   });
 
@@ -192,6 +196,7 @@ class _MessageComposerState extends State<MessageComposer> {
         Expanded(
           child: TextField(
             controller: _controller,
+            onChanged: (_) => widget.onTyping?.call(),
             minLines: 1,
             maxLines: 5,
             textInputAction: TextInputAction.send,

@@ -1,3 +1,4 @@
+import '../../../core/l10n.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -35,6 +36,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
 
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
+  Duration _length = eventLength;
   String _platform = 'Google Meet';
   String _category = 'General';
   bool _saving = false;
@@ -57,6 +59,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
         : 'General';
     _selectedDate = event.startTime;
     _selectedTime = TimeOfDay.fromDateTime(event.startTime);
+    _length = event.end.difference(event.startTime);
     _date.text = DateFormat('MMM d, yyyy').format(event.startTime);
   }
 
@@ -168,6 +171,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
         meetingLink: _link.text.trim(),
         language: 'English',
         startTime: start,
+        endTime: start.add(_length),
         timeZone: DateTime.now().timeZoneName,
         interestedUserIds: old?.interestedUserIds ?? [],
         category: _category,
@@ -295,6 +299,22 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
                                 ),
                               ],
                             ),
+                            const SizedBox(height: 16),
+                            const SectionLabel('Length'),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final length in {...eventLengths, _length})
+                                  AppChip(
+                                    label: lengthLabel(length),
+                                    selected: _length == length,
+                                    onTap: () =>
+                                        setState(() => _length = length),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                       ),
@@ -314,7 +334,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
                   child: Row(
                     children: [
                       AppButton(
-                        label: 'Preview',
+                        label: context.tr('Preview'),
                         kind: AppButtonKind.soft,
                         onPressed: _preview,
                       ),

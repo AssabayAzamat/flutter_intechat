@@ -1,3 +1,4 @@
+import '../l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -127,7 +128,7 @@ class AppShell extends StatelessWidget {
         for (final destination in AppDestination.values)
           NavigationDestination(
             icon: _icon(context, destination),
-            label: destination.label,
+            label: context.tr(destination.label),
           ),
       ],
     ),
@@ -162,7 +163,7 @@ class AppShell extends StatelessWidget {
                 for (final destination in AppDestination.values)
                   NavigationRailDestination(
                     icon: _icon(context, destination),
-                    label: Text(destination.label),
+                    label: Text(context.tr(destination.label)),
                   ),
               ],
             ),

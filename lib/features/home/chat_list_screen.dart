@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -119,7 +120,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text('Messages', style: text.headlineLarge),
+                  child: Text(
+                    context.tr('Messages'),
+                    style: text.headlineLarge,
+                  ),
                 ),
               ),
               AppIconButton(

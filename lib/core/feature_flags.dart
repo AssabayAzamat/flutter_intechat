@@ -3,7 +3,7 @@
 library;
 
 /// Social feed, "New post", reactions, job posts.
-const kEnableFeed = false;
+const kEnableFeed = true;
 
 /// Voice lounges.
 const kEnableLounges = false;
@@ -15,16 +15,16 @@ const kEnableInAppCalls = false;
 const kEnableThreads = false;
 
 /// Connections, followers, "Open to mentor", profile stats.
-const kEnableConnections = false;
+const kEnableConnections = true;
 
 /// Headline and skills on the profile.
-const kEnableProfileSkills = false;
+const kEnableProfileSkills = true;
 
 /// Milestones of a skill path ("5/8").
 const kEnableSkillProgress = false;
 
 /// Read ticks and "is typing".
-const kEnableReceipts = false;
+const kEnableReceipts = true;
 
 /// Choice of interface language.
-const kEnableLanguages = false;
+const kEnableLanguages = true;

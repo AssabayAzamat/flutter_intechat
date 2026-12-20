@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../../core/feature_flags.dart';
+import 'receipts.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -53,11 +55,36 @@ class _ChatScreenState extends State<ChatScreen> {
   );
   late final StreamSubscription<ChatState> _chat;
   List<String>? _participants;
+  StreamSubscription<
+    ({Map<String, DateTime> readAt, Map<String, DateTime> typing})
+  >?
+  _receipts;
+  Timer? _typingClear;
+  DateTime? _lastTypingSent;
+  DateTime? _otherReadAt;
+  bool _otherTyping = false;
 
   @override
   void initState() {
     super.initState();
     _pager.start();
+    if (kEnableReceipts && !_isGroup) {
+      _receipts = _messageService.receiptStream(widget.chatId).listen((r) {
+        if (!mounted) return;
+        final typing = isTyping(r.typing[widget.otherUserId], DateTime.now());
+        setState(() {
+          _otherReadAt = r.readAt[widget.otherUserId];
+          _otherTyping = typing;
+        });
+        // "Typing" lapses by itself, without another write.
+        _typingClear?.cancel();
+        if (typing) {
+          _typingClear = Timer(typingWindow, () {
+            if (mounted) setState(() => _otherTyping = false);
+          });
+        }
+      }, onError: (Object e) => debugPrint('Receipts: $e'));
+    }
     _chat = _messageService.chatStream(widget.chatId).listen(
       (chat) {
         if (mounted) setState(() => _participants = chat.participants);
@@ -76,6 +103,8 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _chat.cancel();
+    _receipts?.cancel();
+    _typingClear?.cancel();
     _pager.dispose();
     super.dispose();
   }
@@ -175,7 +204,12 @@ class _ChatScreenState extends State<ChatScreen> {
                       style: text.bodySmall,
                     )
                   else
-                    PresenceText(userId: widget.otherUserId),
+                    _otherTyping
+                        ? Text(
+                            'typing…',
+                            style: text.bodySmall?.copyWith(color: c.link),
+                          )
+                        : PresenceText(userId: widget.otherUserId),
                 ],
               ),
             ),
@@ -241,6 +275,9 @@ class _ChatScreenState extends State<ChatScreen> {
         mine: mine,
         text: msg.text,
         time: clockTime(msg.timestamp),
+        read: kEnableReceipts && !_isGroup && mine
+            ? readBy(msg.timestamp, _otherReadAt)
+            : null,
         sender: _isGroup && !mine ? msg.senderName : null,
         leading: _isGroup && !mine
             ? UserAvatar(
@@ -291,6 +328,18 @@ class _ChatScreenState extends State<ChatScreen> {
                 ? 'Message ${widget.otherUserName}'
                 : 'Message ${widget.otherUserName.split(' ').first}',
             onSendText: _sendText,
+            onTyping: kEnableReceipts && !_isGroup
+                ? () {
+                    final now = DateTime.now();
+                    final last = _lastTypingSent;
+                    if (last != null &&
+                        now.difference(last) < const Duration(seconds: 3)) {
+                      return;
+                    }
+                    _lastTypingSent = now;
+                    _messageService.setTyping(widget.chatId);
+                  }
+                : null,
             onSendAttachment: _sendAttachment,
           ),
         ],

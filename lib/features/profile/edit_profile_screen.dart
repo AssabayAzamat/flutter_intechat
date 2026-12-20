@@ -1,3 +1,4 @@
+import '../../core/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +13,8 @@ import '../auth/data/auth_service.dart';
 import '../auth/models/user_model.dart';
 import '../auth/password_strength.dart';
 import '../auth/username.dart';
+import '../../core/feature_flags.dart';
+import 'skills.dart';
 
 const kBioLimit = 160;
 
@@ -28,6 +31,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _name = TextEditingController();
   final _username = TextEditingController();
   final _bio = TextEditingController();
+  final _headline = TextEditingController();
+  final _skills = TextEditingController();
 
   UserModel? _user;
   bool _saving = false;
@@ -44,6 +49,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _name.dispose();
     _username.dispose();
     _bio.dispose();
+    _headline.dispose();
+    _skills.dispose();
     super.dispose();
   }
 
@@ -56,6 +63,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         _name.text = user.name;
         _username.text = user.username;
         _bio.text = user.bio;
+        _headline.text = user.headline;
+        _skills.text = user.skills.join(', ');
       });
     } catch (e) {
       _say('Could not load your profile: $e');
@@ -89,6 +98,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           techStack: user.techStack,
           createdAt: user.createdAt,
           lastSeen: user.lastSeen,
+          headline: user.headline,
+          skills: user.skills,
         );
       });
       _say('Profile photo updated');
@@ -109,6 +120,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         name: _name.text.trim(),
         bio: _bio.text.trim(),
         username: normalizeUsername(_username.text),
+        headline: kEnableProfileSkills ? _headline.text.trim() : null,
+        skills: kEnableProfileSkills ? parseSkills(_skills.text) : null,
       );
       navigator.pop();
       _say('Profile updated');
@@ -134,11 +147,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           alignment: Alignment.centerLeft,
           child: TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.tr('Cancel')),
           ),
         ),
         centerTitle: true,
-        title: Text('Edit profile', style: text.titleLarge),
+        title: Text(context.tr('Edit profile'), style: text.titleLarge),
         actions: [
           TextButton(
             onPressed: _saving || user == null ? null : _save,
@@ -148,7 +161,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Save'),
+                : Text(context.tr('Save')),
           ),
           const SizedBox(width: 8),
         ],
@@ -165,7 +178,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     const SizedBox(height: 12),
                     Center(
                       child: AppButton(
-                        label: 'Change photo',
+                        label: context.tr('Change photo'),
                         kind: AppButtonKind.soft,
                         loading: _uploading,
                         onPressed: _changePhoto,
@@ -177,7 +190,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         children: [
                           AppTextField(
-                            label: 'Display name',
+                            label: context.tr('Display name'),
                             controller: _name,
                             icon: LucideIcons.user,
                             validator: (v) => (v ?? '').trim().isEmpty
@@ -186,15 +199,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ),
                           const SizedBox(height: 16),
                           AppTextField(
-                            label: 'Username',
+                            label: context.tr('Username'),
                             hint: 'john_doe',
                             controller: _username,
                             username: true,
                             validator: validateUsername,
                           ),
                           const SizedBox(height: 16),
+                          if (kEnableProfileSkills) ...[
+                            AppTextField(
+                              label: context.tr('Headline'),
+                              hint: 'Flutter developer at ...',
+                              controller: _headline,
+                              maxLength: kHeadlineLimit,
+                            ),
+                            const SizedBox(height: 16),
+                            AppTextField(
+                              label: context.tr('Skills'),
+                              hint:
+                                  'Flutter, Dart, Firebase (up to $kMaxSkills)',
+                              controller: _skills,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                           AppTextField(
-                            label: 'Bio',
+                            label: context.tr('Bio'),
                             controller: _bio,
                             maxLines: 4,
                             maxLength: kBioLimit,
@@ -234,7 +263,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             bottom: -4,
             child: Semantics(
               button: true,
-              label: 'Change photo',
+              label: context.tr('Change photo'),
               child: InkWell(
                 onTap: _uploading ? null : _changePhoto,
                 customBorder: const CircleBorder(),

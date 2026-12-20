@@ -1,3 +1,6 @@
+import '../../core/feature_flags.dart';
+import '../feed/feed_screen.dart';
+import '../feed/feed_widgets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -195,6 +198,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   desktop: desktop,
                   data: _data(),
                   actions: _actions(desktop),
+                  feed: kEnableFeed
+                      ? FeedCard(
+                          onSeeAll: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const FeedScreen(),
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
                 _chats(context),
                 const ConferenceListScreen(),

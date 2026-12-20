@@ -9,6 +9,9 @@ class CommunityConference {
   final String meetingLink;
   final String language;
   final DateTime startTime;
+
+  /// When it ends; events saved before this existed last two hours.
+  final DateTime? endTime;
   final String timeZone; // e.g., 'UTC'
   final List<String> interestedUserIds;
   final String category;
@@ -24,6 +27,7 @@ class CommunityConference {
     required this.meetingLink,
     required this.language,
     required this.startTime,
+    this.endTime,
     required this.timeZone,
     required this.interestedUserIds,
     required this.category,
@@ -31,11 +35,11 @@ class CommunityConference {
     this.imageUrl = '',
   });
 
+  DateTime get end => endTime ?? startTime.add(const Duration(hours: 2));
+
   bool get isLive {
     final now = DateTime.now();
-    // Assume live for 2 hours after start
-    final endTime = startTime.add(const Duration(hours: 2));
-    return now.isAfter(startTime) && now.isBefore(endTime);
+    return now.isAfter(startTime) && now.isBefore(end);
   }
 
   bool get isUpcoming {
@@ -52,6 +56,7 @@ class CommunityConference {
       meetingLink: data['meetingLink'] ?? '',
       language: data['language'] ?? 'English',
       startTime: (data['startTime'] as Timestamp).toDate(),
+      endTime: (data['endTime'] as Timestamp?)?.toDate(),
       timeZone: data['timeZone'] ?? 'UTC',
       interestedUserIds: List<String>.from(data['interestedUserIds'] ?? []),
       category: data['category'] ?? 'General',
@@ -69,6 +74,7 @@ class CommunityConference {
       'meetingLink': meetingLink,
       'language': language,
       'startTime': Timestamp.fromDate(startTime),
+      if (endTime != null) 'endTime': Timestamp.fromDate(endTime!),
       'timeZone': timeZone,
       'interestedUserIds': interestedUserIds,
       'category': category,
