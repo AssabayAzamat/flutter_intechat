@@ -77,6 +77,12 @@ const _ru = {
   'Leave': 'Выйти',
   'Close': 'Закрыть',
   'Try again': 'Повторить',
+  'Calling…': 'Вызов…',
+  'Connecting…': 'Подключение…',
+  'Connected': 'На связи',
+  'is calling': 'звонит',
+  'Accept': 'Принять',
+  'Decline': 'Отклонить',
 };
 
 const _kk = {
@@ -147,6 +153,12 @@ const _kk = {
   'Leave': 'Шығу',
   'Close': 'Жабу',
   'Try again': 'Қайталау',
+  'Calling…': 'Қоңырау…',
+  'Connecting…': 'Қосылуда…',
+  'Connected': 'Байланыста',
+  'is calling': 'қоңырау шалып жатыр',
+  'Accept': 'Қабылдау',
+  'Decline': 'Қабылдамау',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

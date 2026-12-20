@@ -1,3 +1,4 @@
+import '../calls/incoming_call_listener.dart';
 import '../../core/feature_flags.dart';
 import '../feed/feed_screen.dart';
 import '../feed/feed_widgets.dart';
@@ -141,25 +142,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PresenceTracker(
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
-              _open(const SearchScreen()),
-          const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
-              _open(const SearchScreen()),
-        },
-        child: Focus(
-          autofocus: true,
-          child: UserBuilder(
-            userId: _userId,
-            builder: (context, profile) => ListenableBuilder(
-              listenable: _store,
-              builder: (context, _) => _shell(context, (
-                id: _userId,
-                name: profile?['name'] as String? ?? '',
-                photoUrl: profile?['photoUrl'] as String? ?? '',
-              )),
+    return IncomingCallListener(
+      child: PresenceTracker(
+        child: CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.keyK, meta: true): () =>
+                _open(const SearchScreen()),
+            const SingleActivator(LogicalKeyboardKey.keyK, control: true): () =>
+                _open(const SearchScreen()),
+          },
+          child: Focus(
+            autofocus: true,
+            child: UserBuilder(
+              userId: _userId,
+              builder: (context, profile) => ListenableBuilder(
+                listenable: _store,
+                builder: (context, _) => _shell(context, (
+                  id: _userId,
+                  name: profile?['name'] as String? ?? '',
+                  photoUrl: profile?['photoUrl'] as String? ?? '',
+                )),
+              ),
             ),
           ),
         ),

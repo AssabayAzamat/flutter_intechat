@@ -9,7 +9,7 @@ const kEnableFeed = true;
 const kEnableLounges = true;
 
 /// Calls and screen sharing inside the app.
-const kEnableInAppCalls = false;
+const kEnableInAppCalls = true;
 
 /// Threads and "Solved" answers.
 const kEnableThreads = true;

@@ -72,6 +72,24 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.hostId == me();
     }
 
+    // One-to-one calls; the audio and video run on LiveKit.
+    match /calls/{callId} {
+      function party() { return me() in [resource.data.callerId, resource.data.calleeId]; }
+      allow read: if signedIn() && party();
+      allow list: if signedIn();
+      allow create: if signedIn() && request.resource.data.callerId == me()
+        && request.resource.data.calleeId is string
+        && request.resource.data.calleeId != me()
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time;
+      allow update: if signedIn() && party() && changed().hasOnly(['status'])
+        && (
+          (me() == resource.data.calleeId
+            && request.resource.data.status in ['accepted', 'declined', 'ended'])
+          || (me() == resource.data.callerId
+            && request.resource.data.status == 'ended'));
+    }
+
     match /usernames/{name} {
       allow get: if signedIn();
       allow create: if signedIn()

@@ -1,3 +1,5 @@
+import '../calls/call_screen.dart';
+import '../lounges/lounge_service.dart';
 import 'dart:async';
 import '../../core/feature_flags.dart';
 import 'receipts.dart';
@@ -63,11 +65,17 @@ class _ChatScreenState extends State<ChatScreen> {
   DateTime? _lastTypingSent;
   DateTime? _otherReadAt;
   bool _otherTyping = false;
+  bool _callsReady = false;
 
   @override
   void initState() {
     super.initState();
     _pager.start();
+    if (kEnableInAppCalls && !_isGroup) {
+      LiveKitApi.isConfigured().then((ok) {
+        if (ok && mounted) setState(() => _callsReady = true);
+      });
+    }
     if (kEnableReceipts && !_isGroup) {
       _receipts = _messageService.receiptStream(widget.chatId).listen((r) {
         if (!mounted) return;
@@ -217,6 +225,27 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
       ),
       actions: [
+        if (!_isGroup && kEnableInAppCalls && _callsReady) ...[
+          AppIconButton(
+            icon: LucideIcons.phone,
+            label: 'Call',
+            onPressed: () => placeCall(
+              context,
+              otherUserId: widget.otherUserId,
+              video: false,
+            ),
+          ),
+          const SizedBox(width: 8),
+          AppIconButton(
+            icon: LucideIcons.video,
+            label: 'Video call',
+            onPressed: () => placeCall(
+              context,
+              otherUserId: widget.otherUserId,
+              video: true,
+            ),
+          ),
+        ],
         if (_isGroup)
           AppIconButton(
             icon: LucideIcons.info,
