@@ -2,7 +2,7 @@
 // project's environment variables; GEMINI_MODEL is optional.
 
 // Public web API key of the Firebase project, used to verify ID tokens.
-const FIREBASE_API_KEY = 'AIzaSyBdome6rMwpv2yMRLMFZnZD9m_nhLl4ank';
+const FIREBASE_API_KEY = 'AIzaSyDHfxs_b9lO0EEuLGhZ0l_DqhtyDGgZTvs';
 const SYSTEM =
   'You are a concise career and technology advisor for IT specialists. ' +
   'Answer in the language of the question.';
