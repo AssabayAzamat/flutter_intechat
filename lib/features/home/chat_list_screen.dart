@@ -4,8 +4,8 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../chat/models/chat_model.dart';
 import '../chat/chat_screen.dart';
 import '../chat/data/message_service.dart';
-import '../user_search_screen.dart';
-import '../search/user_search.dart';
+import '../search/presentation/user_search_screen.dart';
+import '../search/data/user_search.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});

@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import '../auth/models/user_model.dart';
-import '../auth/username.dart';
+import '../../auth/models/user_model.dart';
+import '../../auth/username.dart';
 
 /// True when any of [fields] contains [query], ignoring case.
 bool matchesQuery(String query, Iterable<String> fields) {

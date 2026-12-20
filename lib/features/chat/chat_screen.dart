@@ -14,8 +14,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'group_info_screen.dart';
 import 'models/chat_model.dart';
 import 'data/message_service.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'user_profile_screen.dart';
+import '../profile/user_profile_screen.dart';
 
 class ChatScreen extends StatefulWidget {
   final String chatId;
@@ -40,10 +39,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
   late final bool _isGroup = widget.otherUserId.isEmpty;
   late final MessagePager _pager = MessagePager(
-    FirebaseFirestore.instance
-        .collection('chats')
-        .doc(widget.chatId)
-        .collection('messages'),
+    _messageService.messages(widget.chatId),
   );
   late final StreamSubscription<ChatState> _chat;
   List<String>? _participants;
@@ -52,15 +48,19 @@ class _ChatScreenState extends State<ChatScreen> {
   void initState() {
     super.initState();
     _pager.start();
-    _chat = _messageService.chatStream(widget.chatId).listen((chat) {
-      _participants = chat.participants;
-      // Clear the counter while this chat is the screen being looked at.
-      if (chat.unread > 0 &&
-          mounted &&
-          (ModalRoute.of(context)?.isCurrent ?? false)) {
-        _messageService.markRead(widget.chatId);
-      }
-    });
+    _chat = _messageService.chatStream(widget.chatId).listen(
+      (chat) {
+        _participants = chat.participants;
+        // Clear the counter while this chat is the screen being looked at.
+        if (chat.unread > 0 &&
+            mounted &&
+            (ModalRoute.of(context)?.isCurrent ?? false)) {
+          _messageService.markRead(widget.chatId);
+        }
+      },
+      // Leaving or being removed from a group closes access to it.
+      onError: (Object e) => debugPrint('Chat ${widget.chatId}: $e'),
+    );
   }
 
   @override

@@ -1,17 +1,17 @@
-import '../../core/widgets/avatar.dart';
+import '../../../core/widgets/avatar.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../auth/models/user_model.dart';
-import '../channels/data/channel_service.dart';
-import '../channels/models/channel_model.dart';
-import '../channels/presentation/channel_chat_screen.dart';
-import '../chat/user_profile_screen.dart';
-import '../conference/data/conference_service.dart';
-import '../conference/models/conference_model.dart';
-import '../conference/presentation/widgets/conference_card.dart';
-import 'user_search.dart';
+import '../../auth/models/user_model.dart';
+import '../../channels/data/channel_service.dart';
+import '../../channels/models/channel_model.dart';
+import '../../channels/presentation/channel_chat_screen.dart';
+import '../../profile/user_profile_screen.dart';
+import '../../conference/data/conference_service.dart';
+import '../../conference/models/conference_model.dart';
+import '../../conference/presentation/widgets/conference_card.dart';
+import '../data/user_search.dart';
 
 /// One search box over people, channels and events.
 class SearchScreen extends StatefulWidget {

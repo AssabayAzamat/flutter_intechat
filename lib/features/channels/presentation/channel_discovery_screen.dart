@@ -198,7 +198,7 @@ class _ChannelDiscoveryScreenState extends State<ChannelDiscoveryScreen> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
-                value: selectedCategory,
+                initialValue: selectedCategory,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
@@ -331,8 +331,8 @@ class _ChannelCardState extends State<_ChannelCard> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isMember
-              ? widget.channel.color.withOpacity(0.5)
-              : Colors.grey.withOpacity(0.2),
+              ? widget.channel.color.withValues(alpha: 0.5)
+              : Colors.grey.withValues(alpha: 0.2),
           width: isMember ? 2 : 1,
         ),
       ),
@@ -350,7 +350,7 @@ class _ChannelCardState extends State<_ChannelCard> {
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
-                    color: widget.channel.color.withOpacity(0.2),
+                    color: widget.channel.color.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(

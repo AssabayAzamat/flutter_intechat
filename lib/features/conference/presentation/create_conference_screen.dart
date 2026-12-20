@@ -246,7 +246,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
 
               // Platform Dropdown
               DropdownButtonFormField<String>(
-                value: _selectedPlatform,
+                initialValue: _selectedPlatform,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white),
                 decoration: _inputDecoration('Platform'),
@@ -268,7 +268,7 @@ class _CreateConferenceScreenState extends State<CreateConferenceScreen> {
 
               // Category Dropdown
               DropdownButtonFormField<String>(
-                value: _selectedCategory,
+                initialValue: _selectedCategory,
                 dropdownColor: const Color(0xFF1E293B),
                 style: const TextStyle(color: Colors.white),
                 decoration: _inputDecoration('Category'),

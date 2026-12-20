@@ -2,8 +2,8 @@ import '../../core/widgets/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../auth/models/user_model.dart';
-import '../chat/data/message_service.dart';
-import '../chat/chat_screen.dart';
+import 'data/message_service.dart';
+import 'chat_screen.dart';
 import '../../core/media/attachment.dart';
 import '../../core/media/pickers.dart';
 
@@ -288,7 +288,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         ),
                       ),
                     );
-                  }).toList(),
+                  }),
                 ],
               ),
             ),

@@ -59,8 +59,7 @@ class _SignupScreenState extends State<SignupScreen> {
           password: _passwordController.text.trim(),
           name: _nameController.text.trim(),
           username: _usernameController.text.trim(),
-          bio:
-              '${_selectedTechStack} Developer | ${_bioController.text.trim()}',
+          bio: '$_selectedTechStack Developer | ${_bioController.text.trim()}',
         );
         if (mounted) {
           Navigator.popUntil(context, (route) => route.isFirst);
@@ -233,7 +232,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
-                      value: _selectedTechStack,
+                      initialValue: _selectedTechStack,
                       decoration: const InputDecoration(
                         prefixIcon: Icon(Icons.code),
                         hintText: 'Select your specialization',
@@ -347,7 +346,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   children: [
                     Expanded(
                       child: Divider(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                         thickness: 1,
                       ),
                     ),
@@ -364,7 +363,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                     Expanded(
                       child: Divider(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                         thickness: 1,
                       ),
                     ),
@@ -380,7 +379,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     onPressed: _isLoading ? null : _handleGoogleSignup,
                     style: OutlinedButton.styleFrom(
                       side: BorderSide(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         width: 1.5,
                       ),
                       shape: RoundedRectangleBorder(

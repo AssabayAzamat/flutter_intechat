@@ -8,7 +8,7 @@ import '../../../core/widgets/message_composer.dart';
 import '../../../core/data/message_pager.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../core/widgets/message_list.dart';
-import '../../settings/presentation/profile_screen.dart';
+import '../../profile/user_profile_screen.dart';
 import '../models/channel_model.dart';
 import '../data/channel_service.dart';
 
@@ -24,10 +24,7 @@ class ChannelChatScreen extends StatefulWidget {
 class _ChannelChatScreenState extends State<ChannelChatScreen> {
   final ChannelService _channels = ChannelService();
   late final MessagePager _pager = MessagePager(
-    FirebaseFirestore.instance
-        .collection('channels')
-        .doc(widget.channel.id)
-        .collection('messages'),
+    _channels.messages(widget.channel.id),
     // Read while visible: on open and on every new message.
     onNewest: () {
       if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {

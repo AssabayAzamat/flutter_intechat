@@ -68,7 +68,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
             margin: const EdgeInsets.only(right: 12),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF2196F3).withOpacity(0.2),
+              color: const Color(0xFF2196F3).withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(

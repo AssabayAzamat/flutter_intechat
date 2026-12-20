@@ -5,10 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:it_hub/core/data/message_pager.dart';
 import 'package:it_hub/core/users/user_cache.dart';
 import 'package:it_hub/core/widgets/avatar.dart';
+import 'package:it_hub/features/chat/data/message_service.dart';
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {
+  test('a group never loses its last admin', () {
+    expect(succeedAdmins(['a'], ['b', 'c'], 'a'), ['b']);
+    expect(succeedAdmins(['a', 'c'], ['b', 'c'], 'a'), ['c']);
+    expect(succeedAdmins(['a'], ['a2'], 'x'), ['a']);
+    expect(succeedAdmins(['a'], [], 'a'), isEmpty);
+  });
+
   late FakeFirebaseFirestore db;
 
   CollectionReference<Map<String, dynamic>> messages() =>

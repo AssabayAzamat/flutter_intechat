@@ -8,7 +8,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
-  arrayRemove, arrayUnion, collection, increment, deleteDoc, doc, getDoc, getDocs, query,
+  arrayRemove, arrayUnion, collection, increment, deleteDoc, deleteField, doc, getDoc, getDocs, query,
   runTransaction, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { getBytes, ref, uploadBytes } from 'firebase/storage';
@@ -179,4 +179,29 @@ test('storage: chat files are for members, group photos for admins', async () =>
   await assertSucceeds(put('alice', 'profile_photos/profile_alice_1.jpg', 'image/jpeg'));
   await assertFails(put('bob', 'profile_photos/profile_alice_2.jpg', 'image/jpeg'));
   await assertSucceeds(put('bob', 'channels/dev/f.bin', 'application/octet-stream'));
+});
+
+test('group: the only admin hands over while leaving', async () => {
+  const db = as('alice');
+  const ref = doc(db, 'chats/group1');
+  await assertSucceeds(runTransaction(db, async (t) => {
+    await t.get(ref);
+    t.update(ref, { participants: ['bob', 'carol'], participantsMap: { bob: {}, carol: {} }, admins: ['bob'] });
+    t.set(doc(db, 'chats/group1/messages/left'), { senderId: 'system', isSystem: true, text: 'left' });
+  }));
+});
+
+test('group: leaving with the batch the app sends', async () => {
+  const leave = (uid, admins) => {
+    const db = as(uid);
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'chats/group1'), {
+      participants: arrayRemove(uid), [`participantsMap.${uid}`]: deleteField(), admins,
+    });
+    batch.set(doc(db, `chats/group1/messages/left-${uid}`), { senderId: 'system', isSystem: true, text: 'left' });
+    return batch.commit();
+  };
+  await assertFails(leave('bob', ['bob']));
+  await assertSucceeds(leave('bob', ['alice']));
+  await assertSucceeds(leave('alice', ['carol']));
 });

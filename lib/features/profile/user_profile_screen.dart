@@ -1,8 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'edit_profile_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
-import 'data/message_service.dart';
-import 'chat_screen.dart'; // Import for navigation
+import '../chat/data/message_service.dart';
+import '../chat/chat_screen.dart'; // Import for navigation
 
 class UserProfileScreen extends StatelessWidget {
   final String userId;
@@ -101,46 +103,58 @@ class UserProfileScreen extends StatelessWidget {
                       const SizedBox(height: 40),
 
                       // Message Button
-                      SizedBox(
-                        width: double.infinity,
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            final chatId = await MessageService()
-                                .getOrCreateChat(
-                                  otherUserId: userId,
-                                  otherUserName: name,
-                                  otherUserPhotoUrl: photo,
-                                  otherUsername: username,
-                                );
+                      if (userId == FirebaseAuth.instance.currentUser?.uid)
+                        OutlinedButton.icon(
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const EditProfileScreen(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit),
+                          label: const Text('Edit Profile'),
+                        )
+                      else
+                        SizedBox(
+                          width: double.infinity,
+                          height: 50,
+                          child: ElevatedButton.icon(
+                            onPressed: () async {
+                              final chatId = await MessageService()
+                                  .getOrCreateChat(
+                                    otherUserId: userId,
+                                    otherUserName: name,
+                                    otherUserPhotoUrl: photo,
+                                    otherUsername: username,
+                                  );
 
-                            // Check if mounted
-                            if (!context.mounted) return;
+                              // Check if mounted
+                              if (!context.mounted) return;
 
-                            // Navigate to chat
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => ChatScreen(
-                                  chatId: chatId,
-                                  otherUserId: userId,
-                                  otherUserName: name,
-                                  otherUserPhotoUrl: photo,
+                              // Navigate to chat
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => ChatScreen(
+                                    chatId: chatId,
+                                    otherUserId: userId,
+                                    otherUserName: name,
+                                    otherUserPhotoUrl: photo,
+                                  ),
                                 ),
+                              );
+                            },
+                            icon: const Icon(Icons.message),
+                            label: const Text('Send Message'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF2196F3),
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                            );
-                          },
-                          icon: const Icon(Icons.message),
-                          label: const Text('Send Message'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2196F3),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),

@@ -1,13 +1,13 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/users/user_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../core/media/pickers.dart';
 import 'data/message_service.dart';
-import '../user_search_screen.dart';
-import 'user_profile_screen.dart';
+import '../search/presentation/user_search_screen.dart';
+import '../profile/user_profile_screen.dart';
 
 class GroupInfoScreen extends StatefulWidget {
   final String chatId;
@@ -22,15 +22,12 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   final MessageService _messageService = MessageService();
   final String _currentUserId = FirebaseAuth.instance.currentUser!.uid;
   bool _isLoading = false;
-  late final _group = FirebaseFirestore.instance
-      .collection('chats')
-      .doc(widget.chatId)
-      .snapshots();
+  late final _group = _messageService.chatDocStream(widget.chatId);
 
-  void _leaveGroup(BuildContext context) async {
+  void _leaveGroup() async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialog) => AlertDialog(
         backgroundColor: const Color(0xFF1A2332),
         title: const Text(
           'Leave Group?',
@@ -42,11 +39,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Navigator.pop(dialog, false),
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(dialog, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Leave'),
           ),
@@ -96,7 +93,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (dialog) => AlertDialog(
         backgroundColor: const Color(0xFF1A2332),
         title: const Text(
           'Edit Group Info',
@@ -132,22 +129,20 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(dialog),
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () async {
-              Navigator.pop(context);
+              Navigator.pop(dialog);
               if (controllerName.text.trim().isEmpty) return;
 
               try {
-                await FirebaseFirestore.instance
-                    .collection('chats')
-                    .doc(widget.chatId)
-                    .update({
-                      'groupName': controllerName.text.trim(),
-                      'groupDescription': controllerDesc.text.trim(),
-                    });
+                await _messageService.updateGroupInfo(
+                  chatId: widget.chatId,
+                  name: controllerName.text.trim(),
+                  description: controllerDesc.text.trim(),
+                );
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Group info updated')),
@@ -172,7 +167,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => UserSearchScreen(
+        builder: (_) => UserSearchScreen(
           isSelectionMode: true,
           excludedUserIds: currentParticipantIds,
           onUsersSelected: (users) async {
@@ -217,7 +212,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (context) => SafeArea(
+      builder: (dialog) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -231,7 +226,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 style: const TextStyle(color: Colors.white),
               ),
               onTap: () async {
-                Navigator.pop(context);
+                Navigator.pop(dialog);
                 try {
                   await _messageService.toggleAdmin(
                     chatId: widget.chatId,
@@ -254,11 +249,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 style: TextStyle(color: Colors.red),
               ),
               onTap: () async {
-                Navigator.pop(context);
+                Navigator.pop(dialog);
                 // Confirm dialog
                 final confirm = await showDialog<bool>(
                   context: context,
-                  builder: (context) => AlertDialog(
+                  builder: (dialog) => AlertDialog(
                     backgroundColor: const Color(0xFF1A2332),
                     title: const Text(
                       'Remove User?',
@@ -270,11 +265,11 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ),
                     actions: [
                       TextButton(
-                        onPressed: () => Navigator.pop(context, false),
+                        onPressed: () => Navigator.pop(dialog, false),
                         child: const Text('Cancel'),
                       ),
                       TextButton(
-                        onPressed: () => Navigator.pop(context, true),
+                        onPressed: () => Navigator.pop(dialog, true),
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.red,
                         ),
@@ -310,7 +305,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0A1929),
-      body: StreamBuilder<DocumentSnapshot>(
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: _group,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -327,7 +322,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             return const Center(child: Text('Group not found'));
           }
 
-          final data = snapshot.data!.data() as Map<String, dynamic>;
+          final data = snapshot.data!.data()!;
           final participantsMap = Map<String, dynamic>.from(
             data['participantsMap'] ?? {},
           );
@@ -370,7 +365,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF0A1929).withOpacity(0.8),
+                              const Color(0xFF0A1929).withValues(alpha: 0.8),
                               const Color(0xFF0A1929),
                             ],
                             stops: const [0.6, 0.9, 1.0],
@@ -490,11 +485,9 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: _isLoading
-                              ? null
-                              : () => _leaveGroup(context),
+                          onPressed: _isLoading ? null : _leaveGroup,
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.red.withOpacity(0.1),
+                            backgroundColor: Colors.red.withValues(alpha: 0.1),
                             foregroundColor: Colors.red,
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             shape: RoundedRectangleBorder(

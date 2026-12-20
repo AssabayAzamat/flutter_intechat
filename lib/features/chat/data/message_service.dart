@@ -7,6 +7,18 @@ import '../models/chat_model.dart';
 
 typedef ChatState = ({List<String>? participants, int unread});
 
+/// Admins after [leaving] is gone. A group is never left without one: the
+/// longest-standing member takes over.
+List<String> succeedAdmins(
+  List<String> admins,
+  List<String> remaining,
+  String leaving,
+) {
+  final left = admins.where((id) => id != leaving).toList();
+  if (left.isEmpty && remaining.isNotEmpty) left.add(remaining.first);
+  return left;
+}
+
 class MessageService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -114,6 +126,12 @@ class MessageService {
       'unread.${_auth.currentUser!.uid}': 0,
     });
   }
+
+  CollectionReference<Map<String, dynamic>> messages(String chatId) =>
+      _firestore.collection('chats').doc(chatId).collection('messages');
+
+  Stream<DocumentSnapshot<Map<String, dynamic>>> chatDocStream(String chatId) =>
+      _firestore.collection('chats').doc(chatId).snapshots();
 
   // Get user's chats stream
   Stream<List<ChatPreview>> getUserChatsStream() {
@@ -235,51 +253,37 @@ class MessageService {
     return icon.url;
   }
 
-  // Remove participant from group
+  // Remove participant from group.
+  // A batch rather than a transaction: it updates the local cache at once, so
+  // the chat leaves the list even when access to it is already gone.
   Future<void> removeParticipant({
     required String chatId,
     required String userId,
   }) async {
     final chatDoc = _firestore.collection('chats').doc(chatId);
+    final data = (await chatDoc.get()).data();
+    if (data == null || data['isGroup'] != true) return;
 
-    await _firestore.runTransaction((transaction) async {
-      final snapshot = await transaction.get(chatDoc);
-      if (!snapshot.exists) return; // Chat deleted
+    final participants = List<String>.from(data['participants'])
+      ..remove(userId);
+    final admins = List<String>.from(data['admins'] ?? []);
 
-      final data = snapshot.data()!;
-      if (data['isGroup'] != true) return;
-
-      final participants = List<String>.from(data['participants']);
-      final participantsMap = Map<String, dynamic>.from(
-        data['participantsMap'],
-      );
-      final admins = List<String>.from(data['admins'] ?? []);
-
-      // Remove from lists
-      participants.remove(userId);
-      participantsMap.remove(userId);
-      admins.remove(userId); // Also remove from admins if they were one
-
-      transaction.update(chatDoc, {
-        'participants': participants,
-        'participantsMap': participantsMap,
-        'admins': admins,
-      });
-
-      // Add system message
-      final messagesCol = chatDoc.collection('messages');
-      final newMessageRef = messagesCol.doc();
-      transaction.set(newMessageRef, {
-        'text':
-            'A participant left the group', // Or use specific name if available
-        'senderId': 'system',
-        'senderName': 'System',
-        'senderPhoto': '',
-        'timestamp': FieldValue.serverTimestamp(),
-        'read': true,
-        'isSystem': true,
-      });
+    final batch = _firestore.batch();
+    batch.update(chatDoc, {
+      'participants': FieldValue.arrayRemove([userId]),
+      'participantsMap.$userId': FieldValue.delete(),
+      'admins': succeedAdmins(admins, participants, userId),
     });
+    batch.set(chatDoc.collection('messages').doc(), {
+      'text': 'A participant left the group',
+      'senderId': 'system',
+      'senderName': 'System',
+      'senderPhoto': '',
+      'timestamp': FieldValue.serverTimestamp(),
+      'read': true,
+      'isSystem': true,
+    });
+    await batch.commit();
   }
 
   // Leave group
