@@ -72,6 +72,11 @@ const _ru = {
   'Solved': 'Решено',
   'Mark as solved': 'Отметить решённым',
   'Reply': 'Ответить',
+  'Lounges': 'Голосовые комнаты',
+  'New lounge': 'Новая комната',
+  'Leave': 'Выйти',
+  'Close': 'Закрыть',
+  'Try again': 'Повторить',
 };
 
 const _kk = {
@@ -137,6 +142,11 @@ const _kk = {
   'Solved': 'Шешілді',
   'Mark as solved': 'Шешілді деп белгілеу',
   'Reply': 'Жауап беру',
+  'Lounges': 'Дауыстық бөлмелер',
+  'New lounge': 'Жаңа бөлме',
+  'Leave': 'Шығу',
+  'Close': 'Жабу',
+  'Try again': 'Қайталау',
 };
 
 const _tables = {'ru': _ru, 'kk': _kk};

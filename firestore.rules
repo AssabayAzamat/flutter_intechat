@@ -61,6 +61,17 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.authorId == me();
     }
 
+    // Voice lounges: the audio itself runs on LiveKit.
+    match /lounges/{loungeId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.hostId == me()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.createdAt == request.time;
+      allow delete: if signedIn() && resource.data.hostId == me();
+    }
+
     match /usernames/{name} {
       allow get: if signedIn();
       allow create: if signedIn()

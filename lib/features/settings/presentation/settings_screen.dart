@@ -21,6 +21,8 @@ import '../../events/my_schedule_screen.dart';
 import '../../notifications/notifications_screen.dart';
 import '../../profile/edit_profile_screen.dart';
 import '../../profile/user_profile_screen.dart';
+import '../../lounges/lounge_service.dart';
+import '../../lounges/lounges_screen.dart';
 import 'change_password_screen.dart';
 
 /// "Me": the account, what is planned, preferences and signing out.
@@ -134,6 +136,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               : null,
                           onTap: () => _open(const MyScheduleScreen()),
                         ),
+                      ),
+                      FutureBuilder<bool>(
+                        future: kEnableLounges
+                            ? LiveKitApi.isConfigured()
+                            : Future.value(false),
+                        builder: (context, snapshot) => snapshot.data == true
+                            ? _row(
+                                LucideIcons.audioLines,
+                                context.tr('Lounges'),
+                                onTap: () => _open(const LoungesScreen()),
+                              )
+                            : const SizedBox.shrink(),
                       ),
                       FutureBuilder<bool>(
                         future: _aiConfigured,
